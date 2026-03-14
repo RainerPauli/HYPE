@@ -1,0 +1,5 @@
+signal_type,n_signals,hit_rate,mean_ret_bps,lift_vs_base
+imb_l1,835,0.0790,1.0040,2.688
+imb_l3,600,0.1067,1.7479,3.627
+imb_l10,761,0.1130,1.5974,3.842
+mlofi_exp,633,0.1295,1.9982,4.405

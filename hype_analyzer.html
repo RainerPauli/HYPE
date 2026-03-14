@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HYPE Analyzer — THE ALLIANCE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0b0d;
+    --surface: #0f1115;
+    --surface2: #151820;
+    --border: #1e2330;
+    --border2: #2a3040;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --green: #00e676;
+    --red: #ff4444;
+    --yellow: #ffb300;
+    --text: #e2e8f0;
+    --text2: #7a8599;
+    --text3: #4a5568;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: linear-gradient(90deg, rgba(0,212,255,0.05) 0%, transparent 60%);
+    position: relative;
+    z-index: 1;
+  }
+
+  .header-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .header-sep { color: var(--border2); }
+
+  .header-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .header-status {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text2);
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 1fr;
+    height: calc(100vh - 57px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 0;
+  }
+
+  .sidebar-label {
+    padding: 10px 16px 8px;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+
+  .nav-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 16px 8px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+    position: relative;
+  }
+
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+
+  .nav-btn.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+
+  .nav-btn .badge {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--border2);
+    color: var(--text3);
+  }
+
+  .nav-btn.active .badge { background: rgba(0,212,255,0.2); color: var(--accent); }
+
+  .sidebar-info {
+    margin-top: auto;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--text3);
+    line-height: 1.7;
+  }
+
+  .sidebar-info span { color: var(--text2); }
+
+  /* MAIN */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tab-content {
+    display: none;
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  .tab-content.active { display: block; }
+
+  /* scrollbar */
+  .tab-content::-webkit-scrollbar { width: 4px; }
+  .tab-content::-webkit-scrollbar-track { background: transparent; }
+  .tab-content::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .section-sub {
+    font-size: 11px;
+    color: var(--text2);
+    margin-bottom: 20px;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  .card-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .card-tag {
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 2px;
+    background: rgba(0,212,255,0.1);
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  .card-body { padding: 14px 16px; }
+
+  /* QUERY BLOCK */
+  .query-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    margin: 0 0 10px 0;
+    position: relative;
+  }
+
+  .query-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    padding: 7px 12px 0;
+  }
+
+  .query-code {
+    padding: 8px 12px 10px;
+    color: var(--text2);
+    font-size: 11.5px;
+    line-height: 1.7;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  .query-code .kw  { color: #569cd6; }
+  .query-code .fn  { color: #dcdcaa; }
+  .query-code .str { color: #ce9178; }
+  .query-code .num { color: #b5cea8; }
+  .query-code .cmt { color: #4a5568; font-style: italic; }
+
+  .copy-btn {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    padding: 3px 9px;
+    background: var(--border2);
+    border: none;
+    border-radius: 2px;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+  }
+
+  .copy-btn:hover { background: var(--accent); color: var(--bg); }
+  .copy-btn.copied { background: var(--green); color: var(--bg); }
+
+  /* POWERSHELL BLOCK */
+  .ps-block {
+    background: #0d1117;
+    border: 1px solid #1a2332;
+    border-left: 3px solid #5865f2;
+    border-radius: 3px;
+    padding: 10px 14px;
+    margin: 6px 0 10px;
+    position: relative;
+  }
+
+  .ps-prompt { color: #5865f2; margin-right: 6px; font-size: 11px; }
+  .ps-code { color: #c9d1d9; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+
+  .ps-copy {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    padding: 2px 7px;
+    background: rgba(88,101,242,0.2);
+    border: 1px solid rgba(88,101,242,0.3);
+    border-radius: 2px;
+    color: #5865f2;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .ps-copy:hover { background: #5865f2; color: white; }
+  .ps-copy.copied { background: var(--green); border-color: var(--green); color: var(--bg); }
+
+  /* H3 HEATMAP */
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .heatmap-cell {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 10px 12px;
+    position: relative;
+    transition: border-color 0.15s;
+  }
+
+  .heatmap-cell:hover { border-color: var(--border2); }
+
+  .heatmap-cell.has-data { border-left: 3px solid var(--accent); }
+  .heatmap-cell.best-combo { border-left: 3px solid var(--green); background: rgba(0,230,118,0.03); }
+  .heatmap-cell.neg-combo  { border-left: 3px solid var(--red); }
+  .heatmap-cell.no-data    { opacity: 0.3; }
+
+  .cell-header {
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .cell-regime {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .cell-combo {
+    font-size: 10px;
+    color: var(--text2);
+    margin-bottom: 8px;
+  }
+
+  .cell-edge {
+    font-size: 20px;
+    font-weight: 700;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .cell-edge.positive { color: var(--green); }
+  .cell-edge.negative { color: var(--red); }
+  .cell-edge.neutral  { color: var(--text2); }
+
+  .cell-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 10px;
+    color: var(--text2);
+  }
+
+  .cell-stat-label { color: var(--text3); }
+  .cell-n { font-size: 9px; color: var(--text3); margin-top: 4px; }
+
+  .bar-container {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  /* KALMAN TABLE */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+
+  .data-table th {
+    text-align: left;
+    padding: 7px 12px;
+    border-bottom: 2px solid var(--border2);
+    color: var(--text3);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .data-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+
+  .val-pos { color: var(--green) !important; }
+  .val-neg { color: var(--red) !important; }
+  .val-acc { color: var(--accent) !important; }
+
+  /* TABS BAR */
+  .tab-bar {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    padding: 0 28px;
+  }
+
+  .tab-btn {
+    padding: 10px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    letter-spacing: 0.03em;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* INLINE METRIC */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .metric-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 12px 14px;
+  }
+
+  .metric-label {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 4px;
+  }
+
+  .metric-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+
+  .metric-sub { font-size: 10px; color: var(--text3); }
+
+  /* REGIME SELECTOR */
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .filter-chip {
+    padding: 4px 12px;
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-chip.active { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+
+  /* NOTICE */
+  .notice {
+    display: flex;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(255,179,0,0.06);
+    border: 1px solid rgba(255,179,0,0.2);
+    border-radius: 3px;
+    margin-bottom: 14px;
+    font-size: 11px;
+    color: var(--yellow);
+    line-height: 1.5;
+  }
+
+  .notice-icon { flex-shrink: 0; }
+
+  .ok-notice {
+    background: rgba(0,230,118,0.05);
+    border-color: rgba(0,230,118,0.2);
+    color: var(--green);
+  }
+
+  /* ─── SIM PNL TAB ─────────────────────────────────────────── */
+  .sim-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .sim-kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .sim-kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .sim-kpi.green::before { background: var(--green); }
+  .sim-kpi.accent::before { background: var(--accent); }
+  .sim-kpi.yellow::before { background: var(--yellow); }
+  .sim-kpi.red::before { background: var(--red); }
+  .sim-kpi.purple::before { background: var(--accent2); }
+  .sim-kpi-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; }
+  .sim-kpi-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; line-height: 1; }
+  .sim-kpi-sub { font-size: 9px; color: var(--text3); margin-top: 4px; }
+
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; margin-bottom: 16px; overflow: hidden; }
+  .chart-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .chart-title { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; }
+  .chart-meta { font-size: 10px; color: var(--text3); }
+  .chart-area { padding: 16px 16px 8px; position: relative; }
+  #pnl-canvas { width: 100%; height: 200px; display: block; }
+  .chart-xaxis { display: flex; justify-content: space-between; padding: 4px 0 12px; font-size: 9px; color: var(--text3); letter-spacing: 0.05em; }
+
+  .sim-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+
+  .gate-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .gate-bar-label { font-size: 10px; color: var(--text2); width: 80px; flex-shrink: 0; }
+  .gate-bar-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .gate-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .gate-bar-val { font-size: 10px; color: var(--text2); width: 44px; text-align: right; flex-shrink: 0; }
+
+  .sim-log-block { background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 12px 14px; font-size: 11px; color: var(--text2); line-height: 2; }
+  .sim-log-row { display: flex; gap: 6px; align-items: baseline; }
+  .sim-log-ts { color: var(--text3); font-size: 10px; flex-shrink: 0; }
+  .sim-log-tag { color: var(--accent); font-size: 10px; }
+  .sim-log-pos { color: var(--yellow); }
+  .sim-log-pnl-pos { color: var(--green); }
+  .sim-log-pnl-neg { color: var(--red); }
+
+  .kyb-loop-box { background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 16px; font-size: 11px; color: var(--text2); line-height: 1.9; }
+  .kyb-arrow { color: var(--accent); font-size: 13px; }
+  .kyb-node { color: var(--text); font-weight: 500; }
+  .kyb-node-active { color: var(--green); font-weight: 700; }
+  .kyb-note { color: var(--text3); font-size: 10px; }
+  .kyb-pnl-line { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text3); }
+  .kyb-pnl-line strong { color: var(--green); }
+
+  /* Input mode toggle */
+  .input-mode-btn {
+    padding: 4px 12px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 3px;
+    color: var(--text3);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .input-mode-btn.active { background: rgba(0,212,255,0.1); border-color: var(--accent); color: var(--accent); }
+  .input-mode-btn:hover:not(.active) { border-color: var(--border2); color: var(--text2); background: var(--surface2); }
+
+  /* Dropzone */
+  #json-dropzone {
+    border: 1px dashed var(--border2);
+    border-radius: 4px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg);
+  }
+  #json-dropzone:hover, #json-dropzone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.04);
+  }
+  .dropzone-icon { font-size: 28px; color: var(--border2); margin-bottom: 8px; }
+  #json-dropzone:hover .dropzone-icon, #json-dropzone.drag-over .dropzone-icon { color: var(--accent); }
+  .dropzone-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  .dropzone-sub { font-size: 10px; color: var(--text3); margin-top: 3px; }
+
+  /* Profile viewer cells */
+  .profile-cell {
+    padding: 10px 14px;
+    border-right: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--text3);
+  }
+  .profile-cell:last-child { border-right: none; }
+  .profile-cell .pc-label { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 4px; }
+  .profile-cell .pc-val { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; color: var(--text); }
+  .profile-cell .pc-sub { font-size: 9px; color: var(--text3); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">THE ALLIANCE</div>
+  <div class="header-sep">/</div>
+  <div class="header-title">HYPE Analyzer</div>
+  <div class="header-status">
+    <div class="dot"></div>
+    <span>sqlite3.exe — E:\Programme\sqlite\</span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Phase 3 — Simulation</div>
+      <button class="nav-btn" onclick="switchNav(this,'sim')" style="color:var(--green);border-left-color:var(--green)">⬡ Sim PnL <span class="badge" style="background:rgba(0,230,118,0.15);color:var(--green)">LIVE</span></button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Datenbank</div>
+      <button class="nav-btn active" onclick="switchNav(this,'h3')">H3 Regime Edge <span class="badge">CSV</span></button>
+      <button class="nav-btn" onclick="switchNav(this,'queries')">Query Library <span class="badge">SQL</span></button>
+      <button class="nav-btn" onclick="switchNav(this,'ps')">PowerShell Tools <span class="badge">PS1</span></button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">hype.db Queries</div>
+      <button class="nav-btn" onclick="switchNav(this,'live')">Live Status</button>
+      <button class="nav-btn" onclick="switchNav(this,'l2')">L2 Book</button>
+      <button class="nav-btn" onclick="switchNav(this,'trades')">Trades</button>
+      <button class="nav-btn" onclick="switchNav(this,'context')">Context</button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">probes.db Queries</div>
+      <button class="nav-btn" onclick="switchNav(this,'kalman')">Kalman Priors</button>
+      <button class="nav-btn" onclick="switchNav(this,'h1')">H1 Flow-Cal</button>
+      <button class="nav-btn" onclick="switchNav(this,'h2')">H2 Ghost</button>
+      <button class="nav-btn" onclick="switchNav(this,'runs')">Probe Runs</button>
+    </div>
+    <div class="sidebar-info">
+      <div>hype.db: <span>data/hype.db</span></div>
+      <div>probes.db: <span>data/probes/probes.db</span></div>
+      <div style="margin-top:8px">sqlite3: <span>E:\Programme\sqlite\sqlite3.exe</span></div>
+    </div>
+  </div>
+
+  <!-- MAIN AREA -->
+  <div class="main">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab(this,'overview')">Übersicht</button>
+      <button class="tab-btn" onclick="switchTab(this,'detail')">Detail</button>
+      <button class="tab-btn" onclick="switchTab(this,'rawsql')">Raw SQL</button>
+    </div>
+
+    <!-- SIM PNL -->
+    <div id="tab-sim" class="tab-content">
+      <div class="section-title">⬡ Phase 3 — Sim PnL Monitor</div>
+      <div class="section-sub">Virtuelle MM-Simulation — 200 USD Startkapital, 1 HYPE/Fill, 468ms Refresh</div>
+
+      <!-- KPI Row -->
+      <div class="sim-kpi-row" id="sim-kpi-row">
+        <div class="sim-kpi green">
+          <div class="sim-kpi-label">Kapital</div>
+          <div class="sim-kpi-val" id="kpi-capital" style="color:var(--green)">$200.00</div>
+          <div class="sim-kpi-sub">Start: $200.00</div>
+        </div>
+        <div class="sim-kpi accent">
+          <div class="sim-kpi-label">Real PnL</div>
+          <div class="sim-kpi-val" id="kpi-real" style="color:var(--accent)">+0.000 bps</div>
+          <div class="sim-kpi-sub" id="kpi-real-usd">≈ $0.00</div>
+        </div>
+        <div class="sim-kpi yellow">
+          <div class="sim-kpi-label">Position</div>
+          <div class="sim-kpi-val" id="kpi-pos" style="color:var(--yellow)">0.00</div>
+          <div class="sim-kpi-sub">Unreal: <span id="kpi-unreal">+0.000 bps</span></div>
+        </div>
+        <div class="sim-kpi purple">
+          <div class="sim-kpi-label">Fills</div>
+          <div class="sim-kpi-val" id="kpi-fills" style="color:var(--accent2)">0</div>
+          <div class="sim-kpi-sub" id="kpi-fills-ba">B:0 / A:0</div>
+        </div>
+        <div class="sim-kpi accent">
+          <div class="sim-kpi-label">Quote-Rate</div>
+          <div class="sim-kpi-val" id="kpi-qrate" style="color:var(--accent)">—</div>
+          <div class="sim-kpi-sub">skip_gate / total</div>
+        </div>
+      </div>
+
+      <!-- PnL Graph -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">Kapitalverlauf (USD)</span>
+          <span class="chart-meta" id="chart-ticks">0 Heartbeats</span>
+        </div>
+        <div class="chart-area">
+          <canvas id="pnl-canvas"></canvas>
+          <div class="chart-xaxis" id="chart-xaxis">
+            <span>t=0</span><span>—</span><span>—</span><span>—</span><span>jetzt</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gate Stats + Fills Grid -->
+      <div class="sim-grid-2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Gate-Statistik</span><span class="card-tag">alle Ticks</span></div>
+          <div class="card-body">
+            <div class="gate-bar-row">
+              <span class="gate-bar-label">Quoted</span>
+              <div class="gate-bar-track"><div class="gate-bar-fill" id="bar-quoted" style="width:0%;background:var(--green)"></div></div>
+              <span class="gate-bar-val" id="val-quoted">0</span>
+            </div>
+            <div class="gate-bar-row">
+              <span class="gate-bar-label">Skip Gate</span>
+              <div class="gate-bar-track"><div class="gate-bar-fill" id="bar-skipgate" style="width:0%;background:var(--yellow)"></div></div>
+              <span class="gate-bar-val" id="val-skipgate">0</span>
+            </div>
+            <div class="gate-bar-row">
+              <span class="gate-bar-label">Skip Cap</span>
+              <div class="gate-bar-track"><div class="gate-bar-fill" id="bar-skipcap" style="width:0%;background:var(--red)"></div></div>
+              <span class="gate-bar-val" id="val-skipcap">0</span>
+            </div>
+            <div style="margin-top:10px;font-size:10px;color:var(--text3)">
+              Erwartung: skip_gate ~25–30% (ghost≠neutral)<br>
+              skip_cap sollte ≈ 0 bleiben (adv_sel &lt; 3.0 bps)
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Fill-Symmetrie</span><span class="card-tag">B:A ratio</span></div>
+          <div class="card-body">
+            <div id="fill-sym-display" style="text-align:center;padding:8px 0">
+              <div style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--text3)">—:—</div>
+              <div style="font-size:10px;color:var(--text3);margin-top:4px">Bid : Ask Fills</div>
+            </div>
+            <div id="fill-sym-bar" style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:8px;background:var(--border)">
+              <div id="fill-bid-bar" style="background:var(--green);width:50%;transition:width 0.4s"></div>
+              <div id="fill-ask-bar" style="background:var(--accent2);width:50%;transition:width 0.4s"></div>
+            </div>
+            <div style="margin-top:10px;font-size:10px;color:var(--text3)">
+              Ziel: ≈ 1:1 (symmetrische MM-Aktivität)<br>
+              Starke Schräge → einseitige Adverse Selection
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input: JSON Drop + Log Paste -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Daten-Eingang</span>
+          <div style="display:flex;gap:8px">
+            <button id="input-tab-json" class="input-mode-btn active" onclick="switchInputMode('json')">📄 hype_profile.json</button>
+            <button id="input-tab-log" class="input-mode-btn" onclick="switchInputMode('log')">[Sim] Log-Zeilen</button>
+          </div>
+        </div>
+        <div class="card-body">
+
+          <!-- MODE: JSON DROP -->
+          <div id="input-mode-json">
+            <div id="json-dropzone" ondragover="event.preventDefault();this.classList.add('drag-over')"
+                 ondragleave="this.classList.remove('drag-over')"
+                 ondrop="handleJsonDrop(event)">
+              <div class="dropzone-icon">⬡</div>
+              <div class="dropzone-label">hype_profile.json hier ablegen</div>
+              <div class="dropzone-sub">oder klicken zum Auswählen</div>
+              <input type="file" id="json-file-input" accept=".json" style="display:none" onchange="handleJsonFile(event)">
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+              <button onclick="document.getElementById('json-file-input').click()" style="padding:6px 16px;background:var(--border2);color:var(--text2);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;">📂 Datei wählen</button>
+              <button onclick="loadDemoData()" style="padding:6px 16px;background:var(--border2);color:var(--text2);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;">Demo</button>
+              <span style="font-size:10px;color:var(--text3)">Pfad: <code>E:\hype\data\probes\hype_profile.json</code></span>
+            </div>
+          </div>
+
+          <!-- MODE: LOG PASTE -->
+          <div id="input-mode-log" style="display:none">
+            <div class="notice" style="margin-bottom:10px">
+              <span class="notice-icon">ℹ</span>
+              <span>Kopiere <code>[Sim]</code>-Zeilen aus dem Bot-Log. Alle Heartbeats eines Runs einfügen für den vollständigen Verlauf.</span>
+            </div>
+            <textarea id="log-input" placeholder="[Sim] pos=3.00 | real=+0.669bps unreal=-0.937bps | fills=9 (B:6 A:3) | quoted=77 skip_gate=31 skip_cap=0&#10;[Sim] pos=1.00 | real=+10.310bps unreal=-3.215bps | fills=19 (B:10 A:9) | quoted=152 skip_gate=62 skip_cap=0"
+              style="width:100%;height:110px;background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:11px;padding:10px;resize:vertical;outline:none;"></textarea>
+            <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+              <button onclick="parseSimLog()" style="padding:7px 20px;background:var(--accent);color:var(--bg);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:0.05em;">▶ Einlesen</button>
+              <button onclick="loadDemoData()" style="padding:7px 16px;background:var(--border2);color:var(--text2);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;">Demo</button>
+              <div id="log-status" style="font-size:10px;color:var(--text3)"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Live Profile Viewer (erscheint nach JSON-Drop) -->
+      <div id="profile-viewer" class="card" style="display:none">
+        <div class="card-header">
+          <span class="card-title">Live Profil — hype_profile.json</span>
+          <span id="profile-ts" class="card-tag">—</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border)">
+            <div class="profile-cell" id="pf-regime">—</div>
+            <div class="profile-cell" id="pf-composite">—</div>
+            <div class="profile-cell" id="pf-kalman">—</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr)">
+            <div class="profile-cell" id="pf-ghost">—</div>
+            <div class="profile-cell" id="pf-mlofi">—</div>
+            <div class="profile-cell" id="pf-funding">—</div>
+            <div class="profile-cell" id="pf-calibrated">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kybernetischer Loop Erklärung -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Kybernetischer Loop — wie PnL verbessert wird</span></div>
+        <div class="card-body">
+          <div class="kyb-loop-box">
+            <div><span class="kyb-node">L2-Ticks (108/min)</span> <span class="kyb-arrow">→</span> <span class="kyb-node">ghost_dir + mlofi_window</span> <span class="kyb-arrow">→</span> <span class="kyb-node-active">SimTrader.on_tick()</span></div>
+            <div><span class="kyb-arrow" style="margin-left:20px">↓</span> <span class="kyb-note">Fill-Check (trades Buffer), Gate-Kaskade, Quote-Refresh</span></div>
+            <div style="margin-left:20px"><span class="kyb-node-active">[Sim] Heartbeat</span> <span class="kyb-arrow">→</span> <span class="kyb-note">real/unreal PnL in bps, filled, gate-ratio</span></div>
+            <div style="margin-top:8px"><span class="kyb-arrow">→</span> alle 15.000 Rows: <span class="kyb-node">probe_suite::run_embedded()</span></div>
+            <div><span class="kyb-arrow" style="margin-left:20px">→</span> <span class="kyb-node">probes.db</span> <span class="kyb-arrow">→</span> <span class="kyb-node">StateManager::reload_priors()</span></div>
+            <div><span class="kyb-arrow" style="margin-left:20px">→</span> <span class="kyb-node">Kalman1D</span> neu kalibriert <span class="kyb-note">(Q,R update, x bleibt)</span></div>
+            <div><span class="kyb-arrow" style="margin-left:20px">→</span> <span class="kyb-node">filtered_adv_sel</span> präziser <span class="kyb-arrow">→</span> <span class="kyb-node-active">half_spread besser = mehr Edge</span></div>
+
+            <div class="kyb-pnl-line">
+              <strong>PnL-Hebel:</strong> Je mehr Daten → Kalman baseline_bps sinkt (1.541→1.393→1.028) →
+              half_spread enger → mehr Fills bei gleichem Gate → höherer realized PnL.<br>
+              <strong>Gate-Hebel:</strong> ghost_dir=neutral liefert +0.87–+1.80 bps Edge. skip_gate schützt vor Adverse Selection.<br>
+              <strong>Nächste Stufe:</strong> H4 Session-Edge (hour×weekday) für zeitbasiertes Gate.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- H3 REGIME EDGE -->
+    <div id="tab-h3" class="tab-content active">
+
+      <!-- TAB SWITCHER -->
+      <div id="subtab-overview" style="display:block">
+        <div class="section-title">H3 Regime Edge</div>
+        <div class="section-sub">regime_edge.csv — 81 Kombinationen (9 valide, Stand: run_id=4)</div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">Valide Combos</div>
+            <div class="metric-val" style="color:var(--accent)">9</div>
+            <div class="metric-sub">von 81 total</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Best Edge</div>
+            <div class="metric-val val-pos">+1.80</div>
+            <div class="metric-sub">bps — Fragmented/neutral/neutral/low</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Total Ticks</div>
+            <div class="metric-val" style="color:var(--text)">84k</div>
+            <div class="metric-sub">~15.6h Daten</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Regime Abdeckung</div>
+            <div class="metric-val" style="color:var(--yellow)">100%</div>
+            <div class="metric-sub">nur neutral Funding</div>
+          </div>
+        </div>
+
+        <div class="notice">
+          <span class="notice-icon">⚠</span>
+          <span>Alle validen Daten liegen in <strong>funding=neutral</strong>. Das positive/negative Funding-Gate filtert zu aggressiv — p33/p67 Splits greifen noch nicht. Mehr Daten oder breitere Boundaries nötig (braucht ±Funding-Events).</span>
+        </div>
+
+        <div class="filter-row">
+          <button class="filter-chip active" onclick="filterRegime(this,'all')">Alle</button>
+          <button class="filter-chip" onclick="filterRegime(this,'Oscillatory')">Oscillatory</button>
+          <button class="filter-chip" onclick="filterRegime(this,'Expansive')">Expansive</button>
+          <button class="filter-chip" onclick="filterRegime(this,'Fragmented')">Fragmented</button>
+        </div>
+
+        <div class="heatmap-grid" id="heatmap-grid">
+          <!-- Cells injected by JS -->
+        </div>
+      </div>
+
+      <!-- DETAIL TAB -->
+      <div id="subtab-detail" style="display:none">
+        <div class="section-title">Kombinations-Detail</div>
+        <div class="section-sub">Nur min_samples_ok=1 — sortiert nach edge_bps_mean</div>
+        <div class="card">
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Regime</th>
+                  <th>Funding</th>
+                  <th>Ghost Dir</th>
+                  <th>Z-Bucket</th>
+                  <th>n</th>
+                  <th>Edge bps</th>
+                  <th>Win%</th>
+                  <th>Sharpe</th>
+                  <th>p50</th>
+                  <th>p90</th>
+                </tr>
+              </thead>
+              <tbody id="detail-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RAW SQL TAB -->
+      <div id="subtab-rawsql" style="display:none">
+        <div class="section-title">H3 Raw SQL</div>
+        <div class="section-sub">Für probes.db — E:\hype\data\probes\probes.db</div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Valide Kombinationen</span><span class="card-tag">probes.db</span></div>
+          <div class="card-body">
+            <div class="query-block">
+              <div class="query-label">SQL</div>
+              <div class="query-code"><span class="kw">SELECT</span> regime_label, funding_regime, ghost_direction, ghost_z_bucket,
+       count, edge_bps_mean, win_rate, sharpe_proxy
+<span class="kw">FROM</span> h3_regime_edge
+<span class="kw">WHERE</span> min_samples_ok=<span class="num">1</span>
+<span class="kw">ORDER BY</span> edge_bps_mean <span class="kw">DESC</span>;</div>
+              <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+            </div>
+            <div class="ps-block">
+              <span class="ps-prompt">PS&gt;</span>
+              <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT regime_label, funding_regime, ghost_direction, ghost_z_bucket, count, round(edge_bps_mean,4), round(win_rate,3), round(sharpe_proxy,4) FROM h3_regime_edge WHERE min_samples_ok=1 ORDER BY edge_bps_mean DESC;"</span>
+              <button class="ps-copy" onclick="copyPS(this)">copy PS</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUERY LIBRARY -->
+    <div id="tab-queries" class="tab-content">
+      <div class="section-title">Query Library</div>
+      <div class="section-sub">Vorgefertigte SQL-Queries für hype.db und probes.db</div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">hype.db — Schnellstatus</span><span class="card-tag">hype.db</span></div>
+        <div class="card-body">
+          <div class="query-block">
+            <div class="query-label">Row-Counts + Zeitspanne</div>
+            <div class="query-code"><span class="kw">SELECT</span>
+  (<span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> l2_book) <span class="kw">AS</span> l2_rows,
+  (<span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> trades) <span class="kw">AS</span> trade_rows,
+  (<span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> context) <span class="kw">AS</span> ctx_rows,
+  <span class="fn">ROUND</span>((<span class="kw">SELECT</span> (<span class="fn">MAX</span>(timestamp)-<span class="fn">MIN</span>(timestamp))/60000.0 <span class="kw">FROM</span> l2_book),<span class="num">1</span>) <span class="kw">AS</span> span_min,
+  <span class="fn">ROUND</span>((<span class="kw">SELECT</span> (<span class="fn">MAX</span>(timestamp)-<span class="fn">MIN</span>(timestamp))/3600000.0 <span class="kw">FROM</span> l2_book),<span class="num">2</span>) <span class="kw">AS</span> span_h;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">Letzte 5 L2-Ticks</div>
+            <div class="query-code"><span class="kw">SELECT</span> timestamp, mid, spread_bps, ofi
+<span class="kw">FROM</span> l2_book <span class="kw">ORDER BY</span> timestamp <span class="kw">DESC LIMIT</span> <span class="num">5</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">Aktuelles Funding + OI</div>
+            <div class="query-code"><span class="kw">SELECT</span> timestamp, mark_px, funding_rate, open_interest
+<span class="kw">FROM</span> context <span class="kw">ORDER BY</span> timestamp <span class="kw">DESC LIMIT</span> <span class="num">1</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">Spread-Statistik (letzte 5000 L2)</div>
+            <div class="query-code"><span class="kw">SELECT</span>
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(spread_bps),<span class="num">3</span>) <span class="kw">AS</span> avg_spread,
+  <span class="fn">ROUND</span>(<span class="fn">MIN</span>(spread_bps),<span class="num">3</span>) <span class="kw">AS</span> min_spread,
+  <span class="fn">ROUND</span>(<span class="fn">MAX</span>(spread_bps),<span class="num">3</span>) <span class="kw">AS</span> max_spread
+<span class="kw">FROM</span> (<span class="kw">SELECT</span> spread_bps <span class="kw">FROM</span> l2_book <span class="kw">ORDER BY</span> timestamp <span class="kw">DESC LIMIT</span> <span class="num">5000</span>);</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">Trade-Volumen letzte Stunde</div>
+            <div class="query-code"><span class="kw">SELECT</span>
+  side,
+  <span class="fn">COUNT</span>(*) <span class="kw">AS</span> cnt,
+  <span class="fn">ROUND</span>(<span class="fn">SUM</span>(usd_volume),<span class="num">0</span>) <span class="kw">AS</span> vol_usd
+<span class="kw">FROM</span> trades
+<span class="kw">WHERE</span> timestamp > (<span class="kw">SELECT</span> <span class="fn">MAX</span>(timestamp) - <span class="num">3600000</span> <span class="kw">FROM</span> trades)
+<span class="kw">GROUP BY</span> side;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">probes.db — Kalman + H1 + H2</span><span class="card-tag">probes.db</span></div>
+        <div class="card-body">
+          <div class="query-block">
+            <div class="query-label">Kalman-Prior-Verlauf (alle Läufe)</div>
+            <div class="query-code"><span class="kw">SELECT</span> recorded_at, <span class="fn">ROUND</span>(baseline_bps,<span class="num">4</span>), <span class="fn">ROUND</span>(variance,<span class="num">4</span>),
+       <span class="fn">ROUND</span>(process_noise,<span class="num">4</span>), <span class="fn">ROUND</span>(sensor_noise,<span class="num">4</span>), n_samples
+<span class="kw">FROM</span> mm_kalman_priors <span class="kw">ORDER BY</span> recorded_at <span class="kw">DESC LIMIT</span> <span class="num">10</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">H1 Bester mlofi-Fenster × Decay (alle Läufe)</div>
+            <div class="query-code"><span class="kw">SELECT</span> window_ms, decay,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(pearson_r),<span class="num">4</span>)       <span class="kw">AS</span> avg_pearson,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(accuracy_1tick),<span class="num">4</span>)  <span class="kw">AS</span> acc_1tick,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(accuracy_5tick),<span class="num">4</span>)  <span class="kw">AS</span> acc_5tick,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(sharpe_proxy),<span class="num">4</span>)    <span class="kw">AS</span> avg_sharpe
+<span class="kw">FROM</span> h1_flow_cal
+<span class="kw">GROUP BY</span> window_ms, decay
+<span class="kw">ORDER BY</span> avg_sharpe <span class="kw">DESC LIMIT</span> <span class="num">10</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">H2 Ghost-Timing (threshold=1.5, alle Richtungen)</div>
+            <div class="query-code"><span class="kw">SELECT</span> ghost_direction, bin_start_ms, bin_end_ms,
+  <span class="fn">SUM</span>(count) <span class="kw">AS</span> total_events,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(direction_accuracy),<span class="num">4</span>) <span class="kw">AS</span> avg_acc,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(median_move_bps),<span class="num">4</span>)    <span class="kw">AS</span> median_move
+<span class="kw">FROM</span> h2_ghost_timing
+<span class="kw">WHERE</span> ghost_z_threshold=<span class="num">1.5</span>
+<span class="kw">GROUP BY</span> ghost_direction, bin_start_ms
+<span class="kw">ORDER BY</span> bin_start_ms, ghost_direction;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+
+          <div class="query-block">
+            <div class="query-label">Probe-Runs Übersicht</div>
+            <div class="query-code"><span class="kw">SELECT</span> run_id, started_at, finished_at,
+  l2_rows_used,
+  <span class="fn">ROUND</span>((julianday(finished_at)-julianday(started_at))*<span class="num">86400</span>,<span class="num">1</span>) <span class="kw">AS</span> duration_s
+<span class="kw">FROM</span> probe_runs
+<span class="kw">ORDER BY</span> run_id <span class="kw">DESC</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POWERSHELL TOOLS -->
+    <div id="tab-ps" class="tab-content">
+      <div class="section-title">PowerShell Tools</div>
+      <div class="section-sub">Fertige PS-Kommandos für sqlite3.exe in E:\Programme\sqlite\</div>
+
+      <div class="notice ok-notice">
+        <span class="notice-icon">✓</span>
+        <span>Alle Kommandos nutzen <code>E:\Programme\sqlite\sqlite3.exe</code>. Kopiere und füge direkt in PowerShell ein.</span>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Schnell-Status hype.db</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT (SELECT COUNT(*) FROM l2_book) l2_rows, (SELECT COUNT(*) FROM trades) trade_rows, (SELECT COUNT(*) FROM context) ctx_rows, ROUND((SELECT (MAX(timestamp)-MIN(timestamp))/3600000.0 FROM l2_book),2) span_h;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT timestamp, mark_px, ROUND(funding_rate*10000,4) funding_bps, ROUND(open_interest,0) oi FROM context ORDER BY timestamp DESC LIMIT 5;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Probe-Status probes.db</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT run_id, started_at, l2_rows_used, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) dur_s FROM probe_runs ORDER BY run_id DESC;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT recorded_at, ROUND(baseline_bps,4) baseline, ROUND(variance,4) var, ROUND(process_noise,4) Q, ROUND(sensor_noise,4) R FROM mm_kalman_priors ORDER BY recorded_at DESC LIMIT 5;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">H3 Regime Edge — Valide Kombos</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT regime_label, funding_regime, ghost_direction, ghost_z_bucket, count, ROUND(edge_bps_mean,4) edge_bps, ROUND(win_rate,3) wr, ROUND(sharpe_proxy,4) sharpe FROM h3_regime_edge WHERE min_samples_ok=1 ORDER BY edge_bps_mean DESC;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">CSV-Export (Diagnose)</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe -csv -header E:\hype\data\probes\probes.db "SELECT * FROM h3_regime_edge WHERE min_samples_ok=1;" > E:\hype\data\h3_valid.csv</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe -csv -header E:\hype\data\probes\probes.db "SELECT * FROM mm_kalman_priors;" > E:\hype\data\kalman_history.csv</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe -csv -header E:\hype\data\probes\probes.db "SELECT * FROM h1_flow_cal ORDER BY sharpe_proxy DESC;" > E:\hype\data\h1_best.csv</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">WAL Checkpoint (manuell)</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db "PRAGMA wal_checkpoint(TRUNCATE);"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db "PRAGMA wal_checkpoint(TRUNCATE);"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE STATUS -->
+    <div id="tab-live" class="tab-content">
+      <div class="section-title">Live Status</div>
+      <div class="section-sub">PowerShell-Kommandos für schnellen Bot-Status</div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Gesamt-Übersicht</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT 'L2' tbl, COUNT(*) rows, ROUND((MAX(timestamp)-MIN(timestamp))/3600000.0,2) span_h FROM l2_book UNION ALL SELECT 'TRD', COUNT(*), NULL FROM trades UNION ALL SELECT 'CTX', COUNT(*), NULL FROM context;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db "SELECT ROUND((SELECT COUNT(*)/((MAX(timestamp)-MIN(timestamp))/60000.0) FROM l2_book),1) || ' rows/min' rate;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- L2 BOOK -->
+    <div id="tab-l2" class="tab-content">
+      <div class="section-title">L2 Book Queries</div>
+      <div class="section-sub">hype.db — Tabelle l2_book</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="query-block">
+            <div class="query-label">Spread-Verteilung (Perzentile)</div>
+            <div class="query-code"><span class="kw">SELECT</span>
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(spread_bps),<span class="num">3</span>) avg_bps,
+  <span class="fn">ROUND</span>(<span class="fn">MIN</span>(spread_bps),<span class="num">3</span>) min_bps,
+  <span class="fn">ROUND</span>(<span class="fn">MAX</span>(spread_bps),<span class="num">3</span>) max_bps,
+  <span class="fn">COUNT</span>(*) n
+<span class="kw">FROM</span> l2_book;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT ROUND(AVG(spread_bps),4) avg_spread, ROUND(MIN(spread_bps),4) min, ROUND(MAX(spread_bps),4) max, COUNT(*) n FROM l2_book;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="query-block">
+            <div class="query-label">OFI Rolling (letzte 1000 Ticks)</div>
+            <div class="query-code"><span class="kw">SELECT</span>
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(ofi),<span class="num">4</span>) avg_ofi,
+  <span class="fn">ROUND</span>(<span class="fn">MAX</span>(<span class="fn">ABS</span>(ofi)),<span class="num">4</span>) max_abs_ofi
+<span class="kw">FROM</span> (<span class="kw">SELECT</span> ofi <span class="kw">FROM</span> l2_book <span class="kw">ORDER BY</span> timestamp <span class="kw">DESC LIMIT</span> <span class="num">1000</span>);</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRADES -->
+    <div id="tab-trades" class="tab-content">
+      <div class="section-title">Trades Queries</div>
+      <div class="section-sub">hype.db — Tabelle trades</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="query-block">
+            <div class="query-label">Buy/Sell-Imbalance (letzte 1h)</div>
+            <div class="query-code"><span class="kw">SELECT</span> side,
+  <span class="fn">COUNT</span>(*) cnt,
+  <span class="fn">ROUND</span>(<span class="fn">SUM</span>(usd_volume),<span class="num">0</span>) vol_usd,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(size),<span class="num">4</span>) avg_size
+<span class="kw">FROM</span> trades
+<span class="kw">WHERE</span> timestamp > (<span class="kw">SELECT</span> <span class="fn">MAX</span>(timestamp)-<span class="num">3600000</span> <span class="kw">FROM</span> trades)
+<span class="kw">GROUP BY</span> side;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT side, COUNT(*) cnt, ROUND(SUM(usd_volume),0) vol_usd FROM trades WHERE timestamp > (SELECT MAX(timestamp)-3600000 FROM trades) GROUP BY side;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTEXT -->
+    <div id="tab-context" class="tab-content">
+      <div class="section-title">Context Queries</div>
+      <div class="section-sub">hype.db — Tabelle context (Funding, OI, Mark-Px)</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="query-block">
+            <div class="query-label">Funding-Rate Verlauf (letzte 100 Punkte)</div>
+            <div class="query-code"><span class="kw">SELECT</span> timestamp,
+  <span class="fn">ROUND</span>(mark_px,<span class="num">4</span>) mark,
+  <span class="fn">ROUND</span>(funding_rate*<span class="num">10000</span>,<span class="num">4</span>) fund_bps,
+  <span class="fn">ROUND</span>(open_interest,<span class="num">0</span>) oi
+<span class="kw">FROM</span> context
+<span class="kw">ORDER BY</span> timestamp <span class="kw">DESC LIMIT</span> <span class="num">100</span>;</div>
+            <button class="copy-btn" onclick="copyQuery(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\hype.db ".mode column" ".headers on" "SELECT timestamp, ROUND(mark_px,4) mark, ROUND(funding_rate*10000,4) fund_bps, ROUND(open_interest,0) oi FROM context ORDER BY timestamp DESC LIMIT 10;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KALMAN -->
+    <div id="tab-kalman" class="tab-content">
+      <div class="section-title">Kalman Priors</div>
+      <div class="section-sub">probes.db — mm_kalman_priors (Lernkurve über alle Läufe)</div>
+
+      <div class="notice ok-notice">
+        <span>Kalman konvergiert: baseline 1.541 → 1.393 → 1.028 bps. Modell wird präziser mit mehr Daten.</span>
+      </div>
+
+      <div class="card">
+        <div class="card-body" style="padding:0">
+          <table class="data-table">
+            <thead>
+              <tr><th>run_id</th><th>baseline_bps</th><th>variance</th><th>Q</th><th>R</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td class="val-pos">1.5410</td><td>3.1306</td><td>0.0313</td><td>12.522</td></tr>
+              <tr><td>2</td><td class="val-pos">1.3930</td><td>2.7754</td><td>0.0278</td><td>11.102</td></tr>
+              <tr><td>3</td><td class="val-pos">1.0280</td><td>1.8464</td><td>0.0185</td><td>7.386</td></tr>
+              <tr><td style="color:var(--text3)">4 (live)</td><td style="color:var(--text3)">—</td><td style="color:var(--text3)">—</td><td style="color:var(--text3)">—</td><td style="color:var(--text3)">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Aktuell abfragen</span></div>
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT recorded_at, ROUND(baseline_bps,4) baseline, ROUND(variance,4) var, ROUND(process_noise,4) Q, ROUND(sensor_noise,4) R, n_samples FROM mm_kalman_priors ORDER BY recorded_at DESC LIMIT 5;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- H1 -->
+    <div id="tab-h1" class="tab-content">
+      <div class="section-title">H1 Flow Calibration</div>
+      <div class="section-sub">probes.db — h1_flow_cal | Gewinner: window=468ms</div>
+      <div class="notice ok-notice">
+        <span>H1-Gewinner: window_ms=<strong>468</strong>, decay beliebig. acc_5tick=0.54 (Reversion). Bereits in main.rs v5 implementiert.</span>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT window_ms, decay, ROUND(AVG(pearson_r),4) pearson, ROUND(AVG(accuracy_1tick),4) acc1, ROUND(AVG(accuracy_5tick),4) acc5, ROUND(AVG(sharpe_proxy),4) sharpe FROM h1_flow_cal GROUP BY window_ms, decay ORDER BY sharpe DESC LIMIT 10;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- H2 -->
+    <div id="tab-h2" class="tab-content">
+      <div class="section-title">H2 Ghost Timing</div>
+      <div class="section-sub">probes.db — h2_ghost_timing | threshold=1.5 effektiv</div>
+      <div class="notice">
+        <span class="notice-icon">⚠</span>
+        <span>ghost_z-Verteilung sehr schmal. Nur threshold=1.5 liefert Events (~3.8k bei 84k Ticks). Dynamische Schwellen (h2_ghost_timing.rs v2) erst mit mehr Daten aussagekräftig.</span>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT ghost_z_threshold, ghost_direction, bin_start_ms, bin_end_ms, SUM(count) events, ROUND(AVG(direction_accuracy),4) acc FROM h2_ghost_timing WHERE ghost_z_threshold=1.5 GROUP BY ghost_direction, bin_start_ms ORDER BY bin_start_ms, ghost_direction;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROBE RUNS -->
+    <div id="tab-runs" class="tab-content">
+      <div class="section-title">Probe Runs</div>
+      <div class="section-sub">probes.db — probe_runs (run_id + Dauer)</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".mode column" ".headers on" "SELECT run_id, started_at, finished_at, l2_rows_used, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) dur_s FROM probe_runs ORDER BY run_id DESC;"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+          <div class="ps-block">
+            <span class="ps-prompt">PS&gt;</span>
+            <span class="ps-code">E:\Programme\sqlite\sqlite3.exe E:\hype\data\probes\probes.db ".headers on" "SELECT name FROM sqlite_master WHERE type='table';"</span>
+            <button class="ps-copy" onclick="copyPS(this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const H3_DATA = [
+  {regime:"Oscillatory",funding:"neutral",dir:"neutral",bucket:"low",n:3206,ok:1,edge:0.867993,std:1.215801,p25:0,p50:0.409238,p75:1.239277,p90:2.431217,wr:0.645041,sharpe:0.713927},
+  {regime:"Oscillatory",funding:"neutral",dir:"bid",bucket:"low",n:10568,ok:1,edge:0.029217,std:1.511869,p25:-0.273355,p50:0,p75:0.274586,p90:1.484240,wr:0.318225,sharpe:0.019325},
+  {regime:"Oscillatory",funding:"neutral",dir:"ask",bucket:"low",n:13303,ok:1,edge:-0.096842,std:1.590240,p25:-0.412156,p50:0,p75:0.272342,p90:1.359083,wr:0.289258,sharpe:-0.060898},
+  {regime:"Expansive",funding:"neutral",dir:"neutral",bucket:"low",n:2009,ok:1,edge:1.167003,std:1.680398,p25:0,p50:0.544655,p75:1.640510,p90:3.250227,wr:0.681434,sharpe:0.694480},
+  {regime:"Expansive",funding:"neutral",dir:"ask",bucket:"low",n:12299,ok:1,edge:0.153593,std:1.885930,p25:-0.275380,p50:0,p75:0.689979,p90:1.928189,wr:0.390194,sharpe:0.081441},
+  {regime:"Expansive",funding:"neutral",dir:"bid",bucket:"low",n:8408,ok:1,edge:-0.057130,std:1.861577,p25:-0.544625,p50:0,p75:0.275714,p90:1.652642,wr:0.312441,sharpe:-0.030689},
+  {regime:"Fragmented",funding:"neutral",dir:"neutral",bucket:"low",n:4898,ok:1,edge:1.800801,std:2.238641,p25:0.412496,p50:1.235381,p75:2.475928,p90:4.136277,wr:0.888322,sharpe:0.804417},
+  {regime:"Fragmented",funding:"neutral",dir:"bid",bucket:"low",n:13963,ok:1,edge:0.022288,std:2.587522,p25:-1.226275,p50:0,p75:1.109185,p90:2.879197,wr:0.442455,sharpe:0.008614},
+  {regime:"Fragmented",funding:"neutral",dir:"ask",bucket:"low",n:15367,ok:1,edge:-0.013445,std:2.864815,p25:-1.098977,p50:0,p75:1.077310,p90:2.610930,wr:0.417193,sharpe:-0.004693},
+];
+
+// ─── TAB / NAV LOGIC ──────────────────────────────────────────────────────────
+let currentNav = 'h3';
+let currentTab = 'overview';
+
+function switchNav(btn, nav) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentNav = nav;
+
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  const el = document.getElementById('tab-' + nav);
+  if (el) el.classList.add('active');
+
+  // reset subtabs for h3
+  if (nav === 'h3') {
+    showSubtab(currentTab);
+    document.querySelectorAll('.tab-btn').forEach((b,i) => {
+      b.classList.toggle('active', i===0);
+    });
+    currentTab = 'overview';
+    showSubtab('overview');
+  }
+}
+
+function switchTab(btn, tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentTab = tab;
+  if (currentNav === 'h3') showSubtab(tab);
+}
+
+function showSubtab(tab) {
+  ['overview','detail','rawsql'].forEach(t => {
+    const el = document.getElementById('subtab-' + t);
+    if (el) el.style.display = t === tab ? 'block' : 'none';
+  });
+}
+
+// ─── COPY ─────────────────────────────────────────────────────────────────────
+function copyQuery(btn) {
+  const code = btn.previousElementSibling.innerText;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = 'copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+function copyPS(btn) {
+  const code = btn.previousElementSibling.innerText;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = '✓ copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy PS'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+// ─── HEATMAP ──────────────────────────────────────────────────────────────────
+function filterRegime(btn, regime) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderHeatmap(regime);
+}
+
+function renderHeatmap(filter) {
+  const grid = document.getElementById('heatmap-grid');
+  const maxEdge = Math.max(...H3_DATA.map(d => Math.abs(d.edge)));
+
+  // Show all combos that have ok=1, filtered by regime
+  let data = H3_DATA.filter(d => d.ok === 1);
+  if (filter && filter !== 'all') data = data.filter(d => d.regime === filter);
+
+  // Sort by sharpe desc
+  data.sort((a,b) => b.sharpe - a.sharpe);
+
+  grid.innerHTML = data.map(d => {
+    const isBest = d.sharpe > 0.5;
+    const isNeg  = d.edge < -0.03;
+    const cls    = isBest ? 'best-combo' : (isNeg ? 'neg-combo' : 'has-data');
+    const edgeCls = d.edge > 0.05 ? 'positive' : (d.edge < -0.03 ? 'negative' : 'neutral');
+    const barPct = Math.min(100, Math.abs(d.edge) / maxEdge * 100);
+    const barColor = d.edge > 0 ? 'var(--green)' : 'var(--red)';
+    const edgeSign = d.edge > 0.005 ? '+' : '';
+
+    return `<div class="heatmap-cell ${cls}">
+      <div class="cell-header">${d.regime} / ${d.funding}</div>
+      <div class="cell-combo">${d.dir} · ${d.bucket}</div>
+      <div class="cell-edge ${edgeCls}">${edgeSign}${d.edge.toFixed(4)}<span style="font-size:13px;font-weight:400;color:var(--text3)"> bps</span></div>
+      <div class="bar-container"><div class="bar-fill" style="width:${barPct}%;background:${barColor}"></div></div>
+      <div class="cell-stats">
+        <div><span class="cell-stat-label">win%</span> ${(d.wr*100).toFixed(1)}%</div>
+        <div><span class="cell-stat-label">sharpe</span> ${d.sharpe.toFixed(4)}</div>
+        <div><span class="cell-stat-label">p50</span> ${d.p50.toFixed(3)}</div>
+        <div><span class="cell-stat-label">p90</span> ${d.p90.toFixed(3)}</div>
+      </div>
+      <div class="cell-n">n=${d.n.toLocaleString('de')}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── DETAIL TABLE ─────────────────────────────────────────────────────────────
+function renderDetailTable() {
+  const sorted = [...H3_DATA].filter(d=>d.ok).sort((a,b) => b.edge - a.edge);
+  const tbody = document.getElementById('detail-tbody');
+  tbody.innerHTML = sorted.map(d => {
+    const ec = d.edge > 0.05 ? 'val-pos' : (d.edge < -0.03 ? 'val-neg' : '');
+    const sc = d.sharpe > 0.3 ? 'val-acc' : '';
+    return `<tr>
+      <td>${d.regime}</td>
+      <td>${d.funding}</td>
+      <td>${d.dir}</td>
+      <td>${d.bucket}</td>
+      <td>${d.n.toLocaleString('de')}</td>
+      <td class="${ec}">${d.edge > 0 ? '+' : ''}${d.edge.toFixed(4)}</td>
+      <td>${(d.wr*100).toFixed(1)}%</td>
+      <td class="${sc}">${d.sharpe.toFixed(4)}</td>
+      <td>${d.p50.toFixed(3)}</td>
+      <td>${d.p90.toFixed(3)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+renderHeatmap('all');
+renderDetailTable();
+
+// ─── SIM PNL MONITOR ──────────────────────────────────────────────────────────
+const CAPITAL_START = 200.0;
+let simHistory = []; // [{real, unreal, pos, fills, fillsB, fillsA, quoted, skipGate, skipCap}]
+
+function parseSimLog() {
+  const raw = document.getElementById('log-input').value.trim();
+  const lines = raw.split('\n').filter(l => l.includes('[Sim]'));
+  if (!lines.length) {
+    document.getElementById('log-status').textContent = '⚠ Keine [Sim]-Zeilen gefunden.';
+    return;
+  }
+
+  simHistory = [];
+  for (const line of lines) {
+    const pos       = parseFloat((line.match(/pos=([-\d.]+)/) || [,0])[1]);
+    const real      = parseFloat((line.match(/real=([+-]?[\d.]+)bps/) || [,0])[1]);
+    const unreal    = parseFloat((line.match(/unreal=([+-]?[\d.]+)bps/) || [,0])[1]);
+    const fills     = parseInt((line.match(/fills=(\d+)/) || [,0])[1]);
+    const fillsB    = parseInt((line.match(/B:(\d+)/) || [,0])[1]);
+    const fillsA    = parseInt((line.match(/A:(\d+)/) || [,0])[1]);
+    const quoted    = parseInt((line.match(/quoted=(\d+)/) || [,0])[1]);
+    const skipGate  = parseInt((line.match(/skip_gate=(\d+)/) || [,0])[1]);
+    const skipCap   = parseInt((line.match(/skip_cap=(\d+)/) || [,0])[1]);
+    simHistory.push({real, unreal, pos, fills, fillsB, fillsA, quoted, skipGate, skipCap});
+  }
+
+  updateSimUI();
+  document.getElementById('log-status').textContent = `✓ ${simHistory.length} Einträge eingelesen`;
+}
+
+function bpsToUsd(bps) {
+  // real PnL in bps × Startkapital / 10000
+  return CAPITAL_START * bps / 10000;
+}
+
+function updateSimUI() {
+  if (!simHistory.length) return;
+  const last = simHistory[simHistory.length - 1];
+
+  // KPIs
+  const realUsd = bpsToUsd(last.real);
+  const capital = CAPITAL_START + realUsd;
+  const capColor = capital >= CAPITAL_START ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('kpi-capital').textContent = '$' + capital.toFixed(2);
+  document.getElementById('kpi-capital').style.color = capColor;
+
+  const realSign = last.real >= 0 ? '+' : '';
+  document.getElementById('kpi-real').textContent = realSign + last.real.toFixed(3) + ' bps';
+  document.getElementById('kpi-real').style.color = last.real >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('kpi-real-usd').textContent = '≈ ' + (realUsd >= 0 ? '+' : '') + '$' + realUsd.toFixed(4);
+
+  const posColor = last.pos > 0 ? 'var(--green)' : last.pos < 0 ? 'var(--red)' : 'var(--yellow)';
+  document.getElementById('kpi-pos').textContent = (last.pos > 0 ? '+' : '') + last.pos.toFixed(2);
+  document.getElementById('kpi-pos').style.color = posColor;
+  const unrealSign = last.unreal >= 0 ? '+' : '';
+  document.getElementById('kpi-unreal').textContent = unrealSign + last.unreal.toFixed(3) + ' bps';
+  document.getElementById('kpi-unreal').style.color = last.unreal >= 0 ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('kpi-fills').textContent = last.fills;
+  document.getElementById('kpi-fills-ba').textContent = 'B:' + last.fillsB + ' / A:' + last.fillsA;
+
+  const total = last.quoted + last.skipGate + last.skipCap;
+  const qrate = total > 0 ? Math.round(last.quoted / total * 100) : 0;
+  document.getElementById('kpi-qrate').textContent = qrate + '%';
+
+  // Gate bars
+  const maxGate = Math.max(last.quoted, last.skipGate, last.skipCap, 1);
+  document.getElementById('bar-quoted').style.width = (last.quoted / maxGate * 100) + '%';
+  document.getElementById('bar-skipgate').style.width = (last.skipGate / maxGate * 100) + '%';
+  document.getElementById('bar-skipcap').style.width = (last.skipCap / maxGate * 100) + '%';
+  document.getElementById('val-quoted').textContent = last.quoted;
+  document.getElementById('val-skipgate').textContent = last.skipGate;
+  document.getElementById('val-skipcap').textContent = last.skipCap;
+
+  // Fill symmetry
+  const fTotal = last.fillsB + last.fillsA;
+  const bidPct = fTotal > 0 ? last.fillsB / fTotal * 100 : 50;
+  const askPct = 100 - bidPct;
+  document.getElementById('fill-bid-bar').style.width = bidPct + '%';
+  document.getElementById('fill-ask-bar').style.width = askPct + '%';
+  document.getElementById('fill-sym-display').innerHTML =
+    `<div style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800">` +
+    `<span style="color:var(--green)">${last.fillsB}</span>` +
+    `<span style="color:var(--text3)">:</span>` +
+    `<span style="color:var(--accent2)">${last.fillsA}</span></div>` +
+    `<div style="font-size:10px;color:var(--text3);margin-top:4px">Bid : Ask Fills</div>`;
+
+  // Chart ticks
+  document.getElementById('chart-ticks').textContent = simHistory.length + ' Heartbeats';
+
+  // PnL chart
+  drawPnlChart();
+}
+
+function drawPnlChart() {
+  const canvas = document.getElementById('pnl-canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  const PAD = { top: 12, right: 16, bottom: 8, left: 50 };
+  const chartW = W - PAD.left - PAD.right;
+  const chartH = H - PAD.top - PAD.bottom;
+
+  // data: capital over time
+  const capitals = simHistory.map(s => CAPITAL_START + bpsToUsd(s.real));
+  capitals.unshift(CAPITAL_START); // start point
+
+  const minC = Math.min(...capitals);
+  const maxC = Math.max(...capitals);
+  const rangeC = maxC - minC || 0.01;
+  const padV = rangeC * 0.15;
+  const lo = minC - padV;
+  const hi = maxC + padV;
+
+  // Background grid
+  ctx.strokeStyle = '#1e2330';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = PAD.top + chartH * (1 - i / 4);
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + chartW, y); ctx.stroke();
+    // Y labels
+    const val = lo + (hi - lo) * (i / 4);
+    ctx.fillStyle = '#4a5568';
+    ctx.font = '9px JetBrains Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText('$' + val.toFixed(2), PAD.left - 4, y + 3);
+  }
+
+  // Zero line (CAPITAL_START)
+  const zeroY = PAD.top + chartH * (1 - (CAPITAL_START - lo) / (hi - lo));
+  ctx.strokeStyle = 'rgba(122,133,153,0.4)';
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(PAD.left, zeroY); ctx.lineTo(PAD.left + chartW, zeroY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (capitals.length < 2) return;
+
+  // Gradient fill
+  const toX = (i) => PAD.left + (i / (capitals.length - 1)) * chartW;
+  const toY = (v) => PAD.top + chartH * (1 - (v - lo) / (hi - lo));
+
+  const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + chartH);
+  const lastCap = capitals[capitals.length - 1];
+  const isProfit = lastCap >= CAPITAL_START;
+  if (isProfit) {
+    grad.addColorStop(0, 'rgba(0,230,118,0.25)');
+    grad.addColorStop(1, 'rgba(0,230,118,0.02)');
+  } else {
+    grad.addColorStop(0, 'rgba(255,68,68,0.02)');
+    grad.addColorStop(1, 'rgba(255,68,68,0.20)');
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(capitals[0]));
+  for (let i = 1; i < capitals.length; i++) ctx.lineTo(toX(i), toY(capitals[i]));
+  ctx.lineTo(toX(capitals.length - 1), PAD.top + chartH);
+  ctx.lineTo(PAD.left, PAD.top + chartH);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(capitals[0]));
+  for (let i = 1; i < capitals.length; i++) ctx.lineTo(toX(i), toY(capitals[i]));
+  ctx.strokeStyle = isProfit ? '#00e676' : '#ff4444';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Dot at last point
+  const lx = toX(capitals.length - 1);
+  const ly = toY(lastCap);
+  ctx.beginPath();
+  ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = isProfit ? '#00e676' : '#ff4444';
+  ctx.fill();
+
+  // X-axis labels
+  const xLabels = document.getElementById('chart-xaxis');
+  if (simHistory.length > 0) {
+    xLabels.innerHTML = ['t=0',
+      'HB ' + Math.round(simHistory.length * 0.25),
+      'HB ' + Math.round(simHistory.length * 0.5),
+      'HB ' + Math.round(simHistory.length * 0.75),
+      'HB ' + simHistory.length
+    ].map(t => `<span>${t}</span>`).join('');
+  }
+}
+
+function switchInputMode(mode) {
+  document.getElementById('input-mode-json').style.display = mode === 'json' ? 'block' : 'none';
+  document.getElementById('input-mode-log').style.display  = mode === 'log'  ? 'block' : 'none';
+  document.getElementById('input-tab-json').classList.toggle('active', mode === 'json');
+  document.getElementById('input-tab-log').classList.toggle('active',  mode === 'log');
+}
+
+function handleJsonDrop(event) {
+  event.preventDefault();
+  document.getElementById('json-dropzone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (file) readJsonFile(file);
+}
+
+function handleJsonFile(event) {
+  const file = event.target.files[0];
+  if (file) readJsonFile(file);
+}
+
+function readJsonFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const profile = JSON.parse(e.target.result);
+      applyProfile(profile);
+      document.getElementById('json-dropzone').style.borderColor = 'var(--green)';
+      document.getElementById('json-dropzone').querySelector('.dropzone-label').textContent = '✓ ' + file.name + ' eingelesen';
+    } catch(err) {
+      alert('JSON-Fehler: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function applyProfile(p) {
+  // Show profile viewer
+  document.getElementById('profile-viewer').style.display = 'block';
+
+  // Timestamp
+  const ts = p.recorded_at || p.timestamp_ms || '—';
+  document.getElementById('profile-ts').textContent = ts ? new Date(ts).toLocaleTimeString('de-DE') : '—';
+
+  // Regime
+  const regime = p.regime_label || p.regime || '—';
+  const regColor = regime === 'Fragmented' ? 'var(--accent)' : regime === 'Oscillatory' ? 'var(--green)' : 'var(--yellow)';
+  document.getElementById('pf-regime').innerHTML =
+    `<div class="pc-label">Regime</div><div class="pc-val" style="color:${regColor}">${regime}</div><div class="pc-sub">Marktstruktur</div>`;
+
+  // Composite-Z
+  const cz = p.hype_composite_z ?? p.composite_z ?? null;
+  const czColor = cz !== null ? (cz > 0.5 ? 'var(--green)' : cz > 0.3 ? 'var(--yellow)' : 'var(--red)') : 'var(--text3)';
+  document.getElementById('pf-composite').innerHTML =
+    `<div class="pc-label">Composite-Z</div><div class="pc-val" style="color:${czColor}">${cz !== null ? cz.toFixed(4) : '—'}</div>
+     <div class="pc-sub">mlofi:${fmt(p.z_mlofi_contrib)} ghost:${fmt(p.z_ghost_contrib)}</div>`;
+
+  // Kalman
+  const kx = p.kalman_x ?? null;
+  const kp = p.kalman_p ?? null;
+  document.getElementById('pf-kalman').innerHTML =
+    `<div class="pc-label">Kalman adv_sel</div><div class="pc-val" style="color:var(--accent)">${kx !== null ? kx.toFixed(3) + ' bps' : '—'}</div>
+     <div class="pc-sub">p=${kp !== null ? kp.toFixed(4) : '—'}</div>`;
+
+  // Ghost
+  const gz = p.ghost_z ?? null;
+  const gdir = p.ghost_direction || '—';
+  const gdirColor = gdir === 'neutral' ? 'var(--green)' : 'var(--yellow)';
+  document.getElementById('pf-ghost').innerHTML =
+    `<div class="pc-label">Ghost-Z / Dir</div><div class="pc-val" style="color:${gdirColor}">${gdir}</div>
+     <div class="pc-sub">z=${gz !== null ? gz.toFixed(3) : '—'}</div>`;
+
+  // mlofi
+  const mlofi = p.mlofi_window ?? p.mlofi ?? null;
+  const mColor = mlofi !== null ? (Math.abs(mlofi) > 0.3 ? 'var(--yellow)' : 'var(--text)') : 'var(--text3)';
+  document.getElementById('pf-mlofi').innerHTML =
+    `<div class="pc-label">mlofi 468ms</div><div class="pc-val" style="color:${mColor}">${mlofi !== null ? mlofi.toFixed(4) : '—'}</div>
+     <div class="pc-sub">window signal</div>`;
+
+  // Funding
+  const fr = p.funding_rate ?? null;
+  const frBps = fr !== null ? (fr * 10000).toFixed(4) : null;
+  const frColor = fr !== null ? (fr > 0 ? 'var(--green)' : fr < 0 ? 'var(--red)' : 'var(--text)') : 'var(--text3)';
+  document.getElementById('pf-funding').innerHTML =
+    `<div class="pc-label">Funding Rate</div><div class="pc-val" style="color:${frColor}">${frBps !== null ? frBps + ' bps' : '—'}</div>
+     <div class="pc-sub">OI: ${p.open_interest ? Math.round(p.open_interest).toLocaleString('de') : '—'}</div>`;
+
+  // Calibrated
+  const cal = p.is_calibrated ?? null;
+  const runId = p.last_probe_run_id ?? '—';
+  document.getElementById('pf-calibrated').innerHTML =
+    `<div class="pc-label">Kalibriert</div>
+     <div class="pc-val" style="color:${cal ? 'var(--green)' : 'var(--yellow)'}">${cal === true ? '✓ JA' : cal === false ? '⏳ NEIN' : '—'}</div>
+     <div class="pc-sub">run_id=${runId}</div>`;
+
+  // If profile contains sim data (future: bot writes sim_* fields to profile)
+  if (p.sim_real_pnl !== undefined) {
+    injectSimFromProfile(p);
+  }
+}
+
+function injectSimFromProfile(p) {
+  // Future: bot schreibt sim_* Felder ins hype_profile.json
+  // Format: sim_real_pnl, sim_unreal_pnl, sim_pos, sim_fills, sim_fills_b, sim_fills_a,
+  //         sim_quoted, sim_skip_gate, sim_skip_cap, sim_history (Array)
+  const entry = {
+    real: p.sim_real_pnl ?? 0,
+    unreal: p.sim_unreal_pnl ?? 0,
+    pos: p.sim_pos ?? 0,
+    fills: p.sim_fills ?? 0,
+    fillsB: p.sim_fills_b ?? 0,
+    fillsA: p.sim_fills_a ?? 0,
+    quoted: p.sim_quoted ?? 0,
+    skipGate: p.sim_skip_gate ?? 0,
+    skipCap: p.sim_skip_cap ?? 0,
+  };
+  if (p.sim_history && Array.isArray(p.sim_history)) {
+    simHistory = p.sim_history;
+  } else {
+    simHistory = [entry];
+  }
+  updateSimUI();
+  document.getElementById('log-status').textContent = '✓ Aus Profil geladen';
+}
+
+function fmt(v) { return v !== undefined && v !== null ? v.toFixed(2) : '—'; }
+
+function loadDemoData() {
+  // Demo: Profil + Sim-Log aus Session 6
+  const demoProfile = {
+    recorded_at: Date.now(),
+    regime_label: "Oscillatory",
+    hype_composite_z: 0.4812,
+    z_mlofi_contrib: 0.40,
+    z_ghost_contrib: 0.25,
+    z_entropy_contrib: 0.20,
+    z_mrp_contrib: 0.15,
+    kalman_x: 1.028,
+    kalman_p: 0.4231,
+    ghost_z: 1.73,
+    ghost_direction: "neutral",
+    mlofi_window: 0.1842,
+    funding_rate: 0.000012,
+    open_interest: 4821033,
+    is_calibrated: false,
+    last_probe_run_id: 3,
+  };
+  applyProfile(demoProfile);
+
+  // Switch to log mode and fill + parse
+  switchInputMode('log');
+  document.getElementById('log-input').value =
+`[Sim] pos=3.00 | real=+0.669bps unreal=-0.937bps | fills=9 (B:6 A:3) | quoted=77 skip_gate=31 skip_cap=0
+[Sim] pos=1.00 | real=+10.310bps unreal=-3.215bps | fills=19 (B:10 A:9) | quoted=152 skip_gate=62 skip_cap=0`;
+  parseSimLog();
+}
+
+// Redraw chart on resize
+window.addEventListener('resize', () => { if (simHistory.length) drawPnlChart(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+direction,peak_tau_ms,peak_mean_ret,zerfall_tau_ms
+long,4000,0.9731,15000
+short,600000,18.2659,600000

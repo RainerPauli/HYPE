@@ -1,0 +1,7 @@
+shape_type,direction,n,lift,hit_rate,mean_ret
+steep_bid_flat_ask,long,216,1.0000,1.0000,1.0000
+steep_bid_flat_ask,short,24,1.0000,1.0000,1.0000
+flat_bid_steep_ask,long,20,1.0000,1.0000,1.0000
+flat_bid_steep_ask,short,224,1.0000,1.0000,1.0000
+neutral,long,1307,1.0000,1.0000,1.0000
+neutral,short,1494,1.0000,1.0000,1.0000
