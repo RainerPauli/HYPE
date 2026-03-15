@@ -1,7 +1,11 @@
 [package]
 name    = "hype"
-version = "0.7.0"
+version = "2.0.0"
 edition = "2021"
+
+[lib]
+name = "hype"
+path = "src/lib.rs"
 
 [[bin]]
 name = "hype"
@@ -10,6 +14,10 @@ path = "src/main.rs"
 [[bin]]
 name = "hype_probes"
 path = "src/probe_suite/main.rs"
+
+[[bin]]
+name = "hype_audit"
+path = "src/profit_audit.rs"
 
 [dependencies]
 tokio            = { version = "1",    features = ["full"] }

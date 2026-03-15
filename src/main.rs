@@ -4,40 +4,39 @@
 // Probe-Trigger: datenbasiert via spawn_blocking → probes.db
 // NEU (Session 5): Rolling mlofi_window 468ms (H1-Probe-Gewinner, 2× HYPE-Tick)
 
-mod analyzers;
-mod config;
-mod filters;
-mod profile_builder;
-mod probe_suite;
-mod sim_trader;
-mod sim_feedback;
-mod storage;
-mod timestamp;
-mod types;
-mod ws_asset_ctx;
-mod ws_l2book;
-mod ws_trades;
-
-use profile_builder::ProfileBuilder;
-use analyzers::l2book_analyzer::L2Row;
-use analyzers::book_integrity;
-use analyzers::quantum_heatmap::QuantumAnalyzer;
-use sim_trader::{SimTrader, GhostDirection, SimConfig, SimState, SimPersistence};
-use sim_feedback::FeedbackCollector;
-use storage::Storage;
-use timestamp::{validate, Source};
-use ws_asset_ctx::AssetCtxWs;
-use ws_l2book::L2BookWs;
-use ws_trades::TradesWs;
+// lib.rs exports these now
+use hype::profile_builder::ProfileBuilder;
+use hype::analyzers::l2book_analyzer::L2Row;
+use hype::analyzers::book_integrity;
+use hype::analyzers::quantum_heatmap::QuantumAnalyzer;
+use hype::sim_trader::{SimTrader, GhostDirection, SimConfig, SimState, SimPersistence};
+use hype::sim_feedback::FeedbackCollector;
+use hype::storage::Storage;
+use hype::timestamp::{validate, Source};
+use hype::ws_asset_ctx::AssetCtxWs;
+use hype::ws_l2book::L2BookWs;
+use hype::ws_trades::TradesWs;
+use hype::config;
 
 use rust_decimal::prelude::ToPrimitive;
 use tracing::{error, info, warn};
 use tokio::time::{interval, Duration};
 use std::collections::VecDeque;
+use serde::{Deserialize, Serialize};
 
-// ── Probe-Trigger Schwelle ────────────────────────────────────────────────────
-// ~108 Rows/min → 15.000 Rows ≈ 2.5h
-const PROBE_RETRIGGER_ROWS: u64 = 15_000;
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct SimHistoryEntry {
+    timestamp: u64,
+    realized_pnl: f64,
+    unrealized_pnl: f64,
+    position: f64,
+    fills: u64,
+    gate_ratio: f64,
+    mark_px: f64,
+}
+
+// ~108 Rows/min → 5.000 Rows ≈ 45 min
+const PROBE_RETRIGGER_ROWS: u64 = 5_000;
 
 // ── mlofi Rolling Window ──────────────────────────────────────────────────────
 // H1-Probe-Gewinner: 468ms (~2× HYPE avg_tick_gap von 234ms)
@@ -73,6 +72,9 @@ async fn main() -> anyhow::Result<()> {
 
     info!("🚀 HYPE-Researcher startet...");
 
+    let args: Vec<String> = std::env::args().collect();
+    let reset_requested = args.iter().any(|arg| arg == "--reset");
+
     config::ensure_dirs()?;
     let db_path    = config::db_path();
     let probes_dir = config::probes_dir();
@@ -88,7 +90,6 @@ async fn main() -> anyhow::Result<()> {
     // Zustand
     let mut l2_last:  Option<L2Last>  = None;
     let mut ctx_last: Option<CtxLast> = None;
-    let mut builder  = ProfileBuilder::new();
 
     // QuantumAnalyzer: OFI-Energy + Absorptionsdichte
     let quantum = QuantumAnalyzer::new(1000.0);
@@ -99,7 +100,7 @@ async fn main() -> anyhow::Result<()> {
         .to_str()
         .unwrap_or("data/probes/probes.db")
         .to_string();
-    let mut state_mgr = filters::StateManager::new(&probes_db_path);
+    let mut state_mgr = hype::filters::StateManager::new(&probes_db_path);
 
     // ── mlofi Rolling Window (468ms) ─────────────────────────────────────────
     // Speichert (timestamp_ms, ofi_wert) der letzten MLOFI_WINDOW_MS Millisekunden.
@@ -110,12 +111,27 @@ async fn main() -> anyhow::Result<()> {
     // Exponentiell geglättetes mlofi (Decay=0.1) — weiterhin für StateManager-Kompatibilität
     let mut mlofi_exp: f64 = 0.0;
 
+    // ── Kalman: Oracle–Perpetual Spread ──────────────────────────────────────
+    // Misst Divergenz zwischen Mark Price (Oracle) und Orderbook-Mid in bps.
+    // Q=0.005: Oracle-Spread ändert sich langsam
+    // R=2.0:   mark_px hat Latenz gegenüber Live-Mid
+    let mut kalman_oracle: hype::filters::kalman::Kalman1D = hype::filters::kalman::Kalman1D::new(
+        0.0,   // x: neutral
+        1.0,   // p: initiale Unsicherheit
+        0.005, // q: Prozessrauschen
+        2.0,   // r: Messrauschen
+    );
+    // Letzter gefilterter Wert — für save_profile übergeben
+    let mut filtered_oracle_spread: f64 = 0.0;
+
     // ── Simulation (Phase 4: Adaptive) ───────────────────────────────────────
     let config_path = "sim_config.toml";
     let sim_env: SimPersistence = if let Ok(content) = std::fs::read_to_string(config_path) {
         match toml::from_str::<SimPersistence>(&content) {
             Ok(env) => {
-                info!("📖 SimPersistence aus {} geladen (PnL: {:.3}bps)", config_path, env.state.realized_pnl);
+                if !reset_requested {
+                    info!("📖 SimPersistence aus {} geladen (PnL: {:.3}bps)", config_path, env.state.realized_pnl);
+                }
                 env
             }
             Err(e) => {
@@ -124,16 +140,38 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     } else {
-        info!("📝 Keine SimConfig gefunden — starte neu");
+        if !reset_requested {
+            info!("📝 Keine SimConfig gefunden — starte neu");
+        }
         SimPersistence { config: SimConfig::default(), state: SimState::default() }
     };
 
-    let mut sim_trader = SimTrader::new(sim_env.config, sim_env.state);
+    let mut sim_trader = SimTrader::new(sim_env.config, sim_env.state.clone());
+    let mut reset_pending_size = false;
+
+    if reset_requested {
+        info!("[Sim] ♻️ NUCLEAR RESET: Alle Altlasten werden gelöscht (200 USD Start)");
+        sim_trader.reset_all();
+        sim_trader.config = SimConfig::default(); // Allianz-Priors (225s/270s)
+        reset_pending_size = true;
+    }
     let mut sim_trade_buffer: Vec<(f64, String)> = Vec::new();
     let mut sim_l2_window:   VecDeque<L2Row>     = VecDeque::with_capacity(50);
-    let mut sim_feedback = FeedbackCollector::new(10); // Fenster für 10 Heartbeats
+    let mut sim_feedback = FeedbackCollector::new(10); 
+    
+    // --- 10-Tick Price Window for Slope Calculation ---
+    let mut price_history: VecDeque<f64> = VecDeque::with_capacity(10);
 
-    // Zähler
+    // --- Circuit Breaker & Feedback Persistence ---
+    let initial_pnl = sim_trader.realized_pnl;
+    let mut is_stopped = false;
+
+    // ── ProfileBuilder Initialisierung mit Persistenz ────────────────────────
+    let mut builder = ProfileBuilder::new();
+    builder.l2_update_count = sim_env.state.l2_update_count;
+    builder.tick_count      = sim_env.state.tick_count;
+
+    // Zähler (Session-basiert für Heartbeat-Log)
     let mut count_l2:  u64 = 0;
     let mut count_tr:  u64 = 0;
     let mut count_ctx: u64 = 0;
@@ -147,10 +185,15 @@ async fn main() -> anyhow::Result<()> {
     let mut wd_last_l2: u64 = 0;
     let mut wd_stale_s: u64 = 0;
 
+    // --- Phase 15: Live Profile State ---
+    let mut current_profile: Option<hype::profile_builder::HypeProfile> = None;
+
     // Ticks
-    let mut heartbeat = interval(Duration::from_secs(60));
-    let mut watchdog  = interval(Duration::from_secs(10));
+    let mut heartbeat       = interval(Duration::from_secs(60));
+    let mut micro_heartbeat = interval(Duration::from_secs(1));
+    let mut watchdog        = interval(Duration::from_secs(10));
     heartbeat.tick().await;
+    micro_heartbeat.tick().await;
     watchdog.tick().await;
 
     loop {
@@ -246,6 +289,16 @@ async fn main() -> anyhow::Result<()> {
                 let ofi_proxy_bps = mlofi_window.abs() * spread_bps * 0.5;
                 let filtered_adv_sel = state_mgr.tick_adverse_selection(ofi_proxy_bps);
 
+                // ── Oracle–Perpetual Spread (Kalman gefiltert) ────────────────
+                // mark_px aus letztem Context-Tick; 0.0 solange kein Ctx vorhanden.
+                // > 0 → Mark > Mid (Upward-Druck), < 0 → Perp überhitzt
+                if let Some(ref ctx) = ctx_last {
+                    if ctx.mark_px > 0.0 && mid > 0.0 {
+                        let raw = (ctx.mark_px - mid) / mid * 10_000.0;
+                        filtered_oracle_spread = kalman_oracle.step(raw);
+                    }
+                }
+
                 // --- SimTrader Integration (Phase 4) ---
                 let integrity = book_integrity::analyze(sim_l2_window.make_contiguous());
                 let mut sim_ghost_dir = match integrity.ghost_direction.as_str() {
@@ -258,17 +311,62 @@ async fn main() -> anyhow::Result<()> {
                     sim_ghost_dir = GhostDirection::Neutral;
                 }
 
-                sim_trader.on_tick(
-                    mid,
-                    spread_bps,
-                    filtered_adv_sel,
-                    sim_ghost_dir,
-                    &sim_trade_buffer,
-                    ts as u64,
-                );
+                // --- Price Slope Calculation ---
+                // --- Price Initializing & Reset Logic ---
+                price_history.push_back(mid);
+                if reset_pending_size && mid > 0.0 {
+                    let size_200usd = (200.0 / mid * 100.0).round() / 100.0;
+                    sim_trader.config.sim_size = size_200usd;
+                    sim_trader.config.max_position = (size_200usd * 5.0).round(); // 5 Lots max
+                    info!("[Sim] 🎯 Clean Start Size gesetzt: {:.2} HYPE (≈ 200 USD @ {:.2})", size_200usd, mid);
+                    reset_pending_size = false;
+                }
+                if price_history.len() > 10 { price_history.pop_front(); }
+                let slope = if price_history.len() >= 2 {
+                    (mid - price_history.front().unwrap()) / price_history.len() as f64
+                } else { 0.0 };
+
+                if count_l2 % 100 == 0 {
+                    current_profile = builder.try_generate_profile(
+                        &storage.conn,
+                        &state_mgr,
+                        filtered_oracle_spread,
+                    );
+                    // --- Alliance Prior Sync ---
+                    if let Some(ref p) = current_profile {
+                        sim_trader.update_from_profile(p);
+                    }
+                }
+
+                if !is_stopped {
+                    // Oracle-Spread Gate: Spread leicht weiten wenn Perp stark von Oracle abweicht.
+                    // Schwelle 0.5 bps ≈ ~2× avg_spread von HYPE (0.29 bps).
+                    let oracle_spread_penalty = (filtered_oracle_spread.abs() - 0.5).max(0.0) * 0.1;
+                    let spread_adjusted = spread_bps + oracle_spread_penalty;
+
+                    sim_trader.on_tick(
+                        mid,
+                        spread_adjusted,
+                        filtered_adv_sel,
+                        sim_ghost_dir,
+                        &sim_trade_buffer,
+                        ts as u64,
+                        slope,
+                        current_profile.as_ref(),
+                    );
+
+                    // ── REAL-TIME CIRCUIT BREAKER (Phase 12) ──
+                    let session_pnl = sim_trader.realized_pnl - initial_pnl;
+                    if session_pnl < -sim_trader.config.max_loss_bps_session {
+                        if !is_stopped {
+                            error!("🚨 EMERGENCY STOP: Circuit Breaker triggered at {:.3}bps!", session_pnl);
+                            is_stopped = true;
+                        }
+                    }
+                }
                 sim_trade_buffer.clear();
 
-                if count_l2 % 500 == 0 && count_l2 > 0 {
+                if count_l2 % 100 == 0 && count_l2 > 0 {
                     info!(
                         "🧠 Kalman AdvSel: raw={:.3} → filtered={:.3} bps (gain={:.3}) \
                          | mlofi_win={:.4} exp={:.4} win_len={}",
@@ -300,7 +398,7 @@ async fn main() -> anyhow::Result<()> {
                     info!("🔬 Probe-Trigger: {} neue L2-Rows → starte Probe Suite …",
                         PROBE_RETRIGGER_ROWS);
                     tokio::task::spawn_blocking(move || {
-                        probe_suite::run_embedded(&pdb, rows);
+                        hype::probe_suite::run_embedded(&pdb, rows);
                         let _ = tx.blocking_send(());
                     });
                 }
@@ -380,22 +478,30 @@ async fn main() -> anyhow::Result<()> {
                 storage.log_status();
                 sim_trader.log_summary();
 
-                // ── Feedback-Loop Evaluation ──
-                if let Some(delta) = sim_feedback.evaluate(&sim_trader) {
-                    sim_trader.apply_delta(delta);
+                // --- Kybernetik: Feedback-Loop (Temporär deaktiviert bis Tau-Fix stabil) ---
+                /*
+                let delta = sim_feedback.evaluate(&sim_trader);
+                if let Some(d) = delta {
+                    sim_trader.apply_delta(d);
                 }
+                */
 
                 // Persistence speichern (immer beim HB, um State aktuell zu halten)
                 let env = SimPersistence {
                     config: sim_trader.config.clone(),
-                    state:  sim_trader.get_state(),
+                    state:  sim_trader.get_state(builder.l2_update_count, builder.tick_count),
                 };
                 if let Ok(toml_str) = toml::to_string_pretty(&env) {
                     let _ = std::fs::write(config_path, toml_str);
                     info!("💾 SimPersistence aktualisiert (State + Config)");
                 }
-                // Counter zurücksetzen für den nächsten Messzeitraum
-                sim_trader.reset_counters();
+
+                // Log-Summary bleibt im 60s HB für langfristige Übersicht
+                sim_trader.log_summary();
+
+                // ── Real-Time Circuit Breaker (Moved to loop) ──
+
+                // KEIN reset_counters() mehr — sim_feedback.rs rechnet jetzt mit Deltas!
 
                 let now_ms = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -407,6 +513,7 @@ async fn main() -> anyhow::Result<()> {
                     now_ms,
                     &mut storage,
                     &state_mgr,
+                    filtered_oracle_spread,
                 ) {
                     Ok(true)  => {},
                     Ok(false) => {
@@ -434,19 +541,73 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
 
+            // ── Micro-Heartbeat: 1s Emergency Feedback + 5s Dashboard Export ───────────────────
+            _ = micro_heartbeat.tick() => {
+                if !is_stopped {
+                    if let Some(delta) = sim_feedback.evaluate_emergency(&sim_trader) {
+                        sim_trader.apply_delta(delta);
+                    }
+                }
+
+                // ── Phase 14: Fast Dashboard Export (alle 5 Sekunden) ──
+                if count_l2 % 15 == 0 { // ~15 Ticks ≈ 5s bei HYPE-Takt
+                    let history_path = "data/sim_history.json";
+                    let mut history: Vec<SimHistoryEntry> = if let Ok(content) = std::fs::read_to_string(history_path) {
+                        serde_json::from_str(&content).unwrap_or_default()
+                    } else {
+                        Vec::new()
+                    };
+
+                    let total_ticks = sim_trader.ticks_quoted + sim_trader.ticks_skipped_gate + sim_trader.ticks_skipped_cap;
+                    let gate_ratio = if total_ticks > 0 { sim_trader.ticks_skipped_gate as f64 / total_ticks as f64 } else { 0.0 };
+                    let current_mark_px = ctx_last.as_ref().map(|c| c.mark_px).unwrap_or(0.0);
+
+                    history.push(SimHistoryEntry {
+                        timestamp: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
+                        realized_pnl: sim_trader.realized_pnl,
+                        unrealized_pnl: sim_trader.unrealized_pnl,
+                        position: sim_trader.position,
+                        fills: sim_trader.total_fills,
+                        gate_ratio,
+                        mark_px: current_mark_px,
+                    });
+
+                    if history.len() > 1000 { history.drain(0..history.len() - 1000); }
+
+                    if let Ok(json_str) = serde_json::to_string(&history) {
+                        let _ = std::fs::write(history_path, &json_str);
+                        let js_content = format!("window.SIM_HISTORY = {};", json_str);
+                        let _ = std::fs::write("data/sim_history.js", js_content);
+                    }
+                }
+            }
+
             // ── Graceful Shutdown: Ctrl+C ─────────────────────────────────────
             _ = tokio::signal::ctrl_c() => {
-                info!("🛑 Ctrl+C empfangen — fahre herunter...");
-                info!("📊 Finale Counts: L2:{} | Trades:{} | Ctx:{}", count_l2, count_tr, count_ctx);
+                info!("🛑 Ctrl+C empfangen — initiate Graceful Shutdown...");
+                
+                // Finaler SimPersistence-Save
+                let env = SimPersistence {
+                    config: sim_trader.config.clone(),
+                    state:  sim_trader.get_state(builder.l2_update_count, builder.tick_count),
+                };
+                if let Ok(toml_str) = toml::to_string_pretty(&env) {
+                    let _ = std::fs::write(config_path, toml_str);
+                    info!("💾 Final SimPersistence save complete (Progress: {}/5000 Rows).", builder.l2_update_count);
+                }
+
+                info!("📊 Finale Session-Stats: L2:{} | Trades:{} | Ctx:{}", count_l2, count_tr, count_ctx);
                 if probe_running {
                     warn!("⚠️ Probe Suite läuft noch — warte auf Abschluss …");
-                    probe_done_rx.recv().await;
+                    let _ = probe_done_rx.recv().await;
                 }
                 storage.log_status();
+                info!("👋 HYPE-Bot beendet sich sauber.");
                 break;
             }
-        }
-    }
+
+        } // tokio::select!
+    } // loop
 
     info!("✅ Sauber beendet.");
     Ok(())

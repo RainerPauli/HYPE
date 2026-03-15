@@ -668,11 +668,11 @@
   <div class="sidebar">
     <div class="sidebar-section">
       <div class="sidebar-label">Phase 3 — Simulation</div>
-      <button class="nav-btn" onclick="switchNav(this,'sim')" style="color:var(--green);border-left-color:var(--green)">⬡ Sim PnL <span class="badge" style="background:rgba(0,230,118,0.15);color:var(--green)">LIVE</span></button>
+      <button class="nav-btn active" onclick="switchNav(this,'sim')" style="color:var(--green);border-left-color:var(--green)">⬡ Sim PnL <span class="badge" style="background:rgba(0,230,118,0.15);color:var(--green)">LIVE</span></button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Datenbank</div>
-      <button class="nav-btn active" onclick="switchNav(this,'h3')">H3 Regime Edge <span class="badge">CSV</span></button>
+      <button class="nav-btn" onclick="switchNav(this,'h3')">H3 Regime Edge <span class="badge">CSV</span></button>
       <button class="nav-btn" onclick="switchNav(this,'queries')">Query Library <span class="badge">SQL</span></button>
       <button class="nav-btn" onclick="switchNav(this,'ps')">PowerShell Tools <span class="badge">PS1</span></button>
     </div>
@@ -706,16 +706,16 @@
     </div>
 
     <!-- SIM PNL -->
-    <div id="tab-sim" class="tab-content">
+    <div id="tab-sim" class="tab-content active">
       <div class="section-title">⬡ Phase 3 — Sim PnL Monitor</div>
       <div class="section-sub">Virtuelle MM-Simulation — 200 USD Startkapital, 1 HYPE/Fill, 468ms Refresh</div>
 
       <!-- KPI Row -->
       <div class="sim-kpi-row" id="sim-kpi-row">
         <div class="sim-kpi green">
-          <div class="sim-kpi-label">Kapital</div>
-          <div class="sim-kpi-val" id="kpi-capital" style="color:var(--green)">$200.00</div>
-          <div class="sim-kpi-sub">Start: $200.00</div>
+          <div class="sim-kpi-label">Real PnL (USD)</div>
+          <div class="sim-kpi-val" id="kpi-capital" style="color:var(--green)">+$0.00</div>
+          <div class="sim-kpi-sub">@HYPE ~$37/Fill</div>
         </div>
         <div class="sim-kpi accent">
           <div class="sim-kpi-label">Real PnL</div>
@@ -742,7 +742,7 @@
       <!-- PnL Graph -->
       <div class="chart-card">
         <div class="chart-header">
-          <span class="chart-title">Kapitalverlauf (USD)</span>
+          <span class="chart-title">Realized PnL Verlauf (USD)</span>
           <span class="chart-meta" id="chart-ticks">0 Heartbeats</span>
         </div>
         <div class="chart-area">
@@ -800,18 +800,23 @@
       </div>
 
       <!-- Input: JSON Drop + Log Paste -->
-      <div class="card">
+      <div class="notice" style="margin-bottom:0;border-radius:4px 4px 0 0;border-bottom:none">
+        <span class="notice-icon">⚠</span>
+        <span><strong>ghost_z_threshold = 0.90</strong> — SimFeedback hat den Wert von 2.0 auf 0.9 abgesenkt. Bei diesem Threshold greift der Gate-Filter auf <em>fast alle</em> Ticks → <code>skip_gate</code> explodiert, <code>quoted</code> → nahezu 0. <strong>Fix:</strong> Entweder <code>ghost_z_threshold</code> in <code>sim_config.toml</code> manuell auf 1.5 setzen, oder <code>UPDATE_COOLDOWN_HB</code> / Hysterese in <code>sim_feedback.rs</code> erhöhen.</span>
+      </div>
+      <div class="card" style="border-radius:0 0 4px 4px;margin-top:0">
         <div class="card-header">
           <span class="card-title">Daten-Eingang</span>
-          <div style="display:flex;gap:8px">
-            <button id="input-tab-json" class="input-mode-btn active" onclick="switchInputMode('json')">📄 hype_profile.json</button>
-            <button id="input-tab-log" class="input-mode-btn" onclick="switchInputMode('log')">[Sim] Log-Zeilen</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="input-tab-json" class="input-mode-btn" onclick="switchInputMode('json')">📄 hype_profile.json</button>
+            <button id="input-tab-log" class="input-mode-btn active" onclick="switchInputMode('log')">[Sim] Log-Zeilen</button>
+            <button id="input-tab-toml" class="input-mode-btn" onclick="switchInputMode('toml')">⚙ sim_config.toml</button>
           </div>
         </div>
         <div class="card-body">
 
           <!-- MODE: JSON DROP -->
-          <div id="input-mode-json">
+          <div id="input-mode-json" style="display:none">
             <div id="json-dropzone" ondragover="event.preventDefault();this.classList.add('drag-over')"
                  ondragleave="this.classList.remove('drag-over')"
                  ondrop="handleJsonDrop(event)">
@@ -828,7 +833,7 @@
           </div>
 
           <!-- MODE: LOG PASTE -->
-          <div id="input-mode-log" style="display:none">
+          <div id="input-mode-log">
             <div class="notice" style="margin-bottom:10px">
               <span class="notice-icon">ℹ</span>
               <span>Kopiere <code>[Sim]</code>-Zeilen aus dem Bot-Log. Alle Heartbeats eines Runs einfügen für den vollständigen Verlauf.</span>
@@ -839,6 +844,22 @@
               <button onclick="parseSimLog()" style="padding:7px 20px;background:var(--accent);color:var(--bg);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:0.05em;">▶ Einlesen</button>
               <button onclick="loadDemoData()" style="padding:7px 16px;background:var(--border2);color:var(--text2);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;">Demo</button>
               <div id="log-status" style="font-size:10px;color:var(--text3)"></div>
+            </div>
+          </div>
+
+          <!-- MODE: SIM_CONFIG.TOML -->
+          <div id="input-mode-toml" style="display:none">
+            <div class="notice" style="margin-bottom:10px">
+              <span class="notice-icon">⚡</span>
+              <span>Inhalt von <code>sim_config.toml</code> hier einfügen — Bot schreibt sie alle 60s neu. Einfach erneut einfügen + Einlesen für Update.</span>
+            </div>
+            <textarea id="toml-input"
+              placeholder="[config]&#10;sim_size = 1.0&#10;ghost_z_threshold = 1.5&#10;...&#10;&#10;[state]&#10;position = -1.0&#10;realized_pnl = 2679.05&#10;total_fills = 2507&#10;..."
+              style="width:100%;height:140px;background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:11px;padding:10px;resize:vertical;outline:none;"></textarea>
+            <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button onclick="parseTomlInput()" style="padding:7px 20px;background:var(--accent);color:var(--bg);border:none;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:0.05em;">▶ Einlesen</button>
+              <span style="font-size:10px;color:var(--text3)">Pfad: <code>E:\hype\sim_config.toml</code></span>
+              <div id="toml-status" style="font-size:10px;color:var(--text3)"></div>
             </div>
           </div>
 
@@ -891,7 +912,7 @@
     </div>
 
     <!-- H3 REGIME EDGE -->
-    <div id="tab-h3" class="tab-content active">
+    <div id="tab-h3" class="tab-content">
 
       <!-- TAB SWITCHER -->
       <div id="subtab-overview" style="display:block">
@@ -1407,7 +1428,7 @@ const H3_DATA = [
 ];
 
 // ─── TAB / NAV LOGIC ──────────────────────────────────────────────────────────
-let currentNav = 'h3';
+let currentNav = 'sim';
 let currentTab = 'overview';
 
 function switchNav(btn, nav) {
@@ -1563,8 +1584,16 @@ function parseSimLog() {
 }
 
 function bpsToUsd(bps) {
-  // real PnL in bps × Startkapital / 10000
-  return CAPITAL_START * bps / 10000;
+  // realized_pnl aus dem Bot ist die SUMME aller bps-Gewinne pro Fill.
+  // Bei HYPE (~$37), sim_size=1.0: 1 bps = $37 * 0.0001 = $0.0037 pro Fill.
+  // Die kumulierte Zahl (z.B. 2679 bps) ist also NICHT "2679 bps Return auf Kapital",
+  // sondern "Summe aller Einzel-Fill-bps".
+  // Für die Chart-Linie: wir zeigen realized_pnl direkt in bps (ohne USD-Umrechnung),
+  // und als USD: bps_summe * hype_price * sim_size / 10000.
+  // Ohne hype_price: Näherung mit $37 (letzter bekannter Wert aus sim_config entry_mid).
+  const HYPE_PRICE_APPROX = 37.0;
+  const SIM_SIZE = 1.0;
+  return bps * HYPE_PRICE_APPROX * SIM_SIZE / 10000;
 }
 
 function updateSimUI() {
@@ -1573,10 +1602,10 @@ function updateSimUI() {
 
   // KPIs
   const realUsd = bpsToUsd(last.real);
-  const capital = CAPITAL_START + realUsd;
-  const capColor = capital >= CAPITAL_START ? 'var(--green)' : 'var(--red)';
-
-  document.getElementById('kpi-capital').textContent = '$' + capital.toFixed(2);
+  // Kapital-Anzeige: zeige realisierten USD-Gewinn (nicht Kapital + delta)
+  const capColor = realUsd >= 0 ? 'var(--green)' : 'var(--red)';
+  const capSign  = realUsd >= 0 ? '+' : '';
+  document.getElementById('kpi-capital').textContent = capSign + '$' + realUsd.toFixed(2);
   document.getElementById('kpi-capital').style.color = capColor;
 
   const realSign = last.real >= 0 ? '+' : '';
@@ -1642,9 +1671,9 @@ function drawPnlChart() {
   const chartW = W - PAD.left - PAD.right;
   const chartH = H - PAD.top - PAD.bottom;
 
-  // data: capital over time
-  const capitals = simHistory.map(s => CAPITAL_START + bpsToUsd(s.real));
-  capitals.unshift(CAPITAL_START); // start point
+  // data: realized USD PnL over time (starts at 0)
+  const capitals = simHistory.map(s => bpsToUsd(s.real));
+  capitals.unshift(0); // start at 0
 
   const minC = Math.min(...capitals);
   const maxC = Math.max(...capitals);
@@ -1667,8 +1696,8 @@ function drawPnlChart() {
     ctx.fillText('$' + val.toFixed(2), PAD.left - 4, y + 3);
   }
 
-  // Zero line (CAPITAL_START)
-  const zeroY = PAD.top + chartH * (1 - (CAPITAL_START - lo) / (hi - lo));
+  // Zero line (break-even = 0 USD)
+  const zeroY = PAD.top + chartH * (1 - (0 - lo) / (hi - lo));
   ctx.strokeStyle = 'rgba(122,133,153,0.4)';
   ctx.setLineDash([4, 4]);
   ctx.lineWidth = 1;
@@ -1732,8 +1761,10 @@ function drawPnlChart() {
 function switchInputMode(mode) {
   document.getElementById('input-mode-json').style.display = mode === 'json' ? 'block' : 'none';
   document.getElementById('input-mode-log').style.display  = mode === 'log'  ? 'block' : 'none';
+  document.getElementById('input-mode-toml').style.display = mode === 'toml' ? 'block' : 'none';
   document.getElementById('input-tab-json').classList.toggle('active', mode === 'json');
   document.getElementById('input-tab-log').classList.toggle('active',  mode === 'log');
+  document.getElementById('input-tab-toml').classList.toggle('active', mode === 'toml');
 }
 
 function handleJsonDrop(event) {
@@ -1855,33 +1886,91 @@ function injectSimFromProfile(p) {
 function fmt(v) { return v !== undefined && v !== null ? v.toFixed(2) : '—'; }
 
 function loadDemoData() {
-  // Demo: Profil + Sim-Log aus Session 6
-  const demoProfile = {
-    recorded_at: Date.now(),
-    regime_label: "Oscillatory",
-    hype_composite_z: 0.4812,
-    z_mlofi_contrib: 0.40,
-    z_ghost_contrib: 0.25,
-    z_entropy_contrib: 0.20,
-    z_mrp_contrib: 0.15,
-    kalman_x: 1.028,
-    kalman_p: 0.4231,
-    ghost_z: 1.73,
-    ghost_direction: "neutral",
-    mlofi_window: 0.1842,
-    funding_rate: 0.000012,
-    open_interest: 4821033,
-    is_calibrated: false,
-    last_probe_run_id: 3,
-  };
-  applyProfile(demoProfile);
-
-  // Switch to log mode and fill + parse
   switchInputMode('log');
   document.getElementById('log-input').value =
-`[Sim] pos=3.00 | real=+0.669bps unreal=-0.937bps | fills=9 (B:6 A:3) | quoted=77 skip_gate=31 skip_cap=0
-[Sim] pos=1.00 | real=+10.310bps unreal=-3.215bps | fills=19 (B:10 A:9) | quoted=152 skip_gate=62 skip_cap=0`;
+`2026-03-14T13:57:00.691387Z  INFO [Sim] pos=7.00 | real=+2346.906bps unreal=-11.026bps | fills=2579 (B:1293 A:1286) | quoted=105 skip_gate=3 skip_cap=0
+2026-03-14T13:58:00.694008Z  INFO [Sim] pos=7.00 | real=+2346.906bps unreal=-11.945bps | fills=2579 (B:1293 A:1286) | quoted=101 skip_gate=6 skip_cap=0
+2026-03-14T13:59:00.697979Z  INFO [Sim] pos=7.00 | real=+2346.906bps unreal=-22.975bps | fills=2579 (B:1293 A:1286) | quoted=109 skip_gate=0 skip_cap=0
+2026-03-14T14:00:00.695889Z  INFO [Sim] pos=7.00 | real=+2346.906bps unreal=-19.167bps | fills=2579 (B:1293 A:1286) | quoted=98 skip_gate=10 skip_cap=0
+2026-03-14T14:01:00.734489Z  INFO [Sim] pos=7.00 | real=+2346.906bps unreal=-12.601bps | fills=2579 (B:1293 A:1286) | quoted=99 skip_gate=8 skip_cap=0`;
   parseSimLog();
+}
+
+// ─── SIM_CONFIG.TOML PARSER (Paste-basiert) ──────────────────────────────────
+
+function parseTomlInput() {
+  const text = document.getElementById('toml-input').value.trim();
+  if (!text) {
+    document.getElementById('toml-status').textContent = '⚠ Kein Inhalt eingefügt.';
+    return;
+  }
+  applyToml(text);
+}
+
+// Minimal TOML parser für sim_config.toml (flat [section] key=value only)
+function parseTomlSimple(text) {
+  const result = {};
+  let section = '__root__';
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const secMatch = line.match(/^\[([^\]]+)\]$/);
+    if (secMatch) { section = secMatch[1]; result[section] = result[section] || {}; continue; }
+    const kvMatch = line.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.+)$/);
+    if (kvMatch) {
+      const k = kvMatch[1];
+      let v = kvMatch[2].replace(/#.*$/, '').trim();
+      if (v === 'true') v = true;
+      else if (v === 'false') v = false;
+      else if (!isNaN(Number(v))) v = Number(v);
+      else v = v.replace(/^["']|["']$/g, '');
+      if (section === '__root__') result[k] = v;
+      else result[section][k] = v;
+    }
+  }
+  return result;
+}
+
+function applyToml(text) {
+  try {
+    const toml  = parseTomlSimple(text);
+    const cfg   = toml['config'] || {};
+    const state = toml['state']  || {};
+
+    const realPnlBps = typeof state.realized_pnl === 'number' ? state.realized_pnl : 0;
+    const pos        = typeof state.position     === 'number' ? state.position     : 0;
+    const fills      = typeof state.total_fills  === 'number' ? state.total_fills  : 0;
+    const fillsB     = typeof state.fills_bid    === 'number' ? state.fills_bid    : 0;
+    const fillsA     = typeof state.fills_ask    === 'number' ? state.fills_ask    : 0;
+
+    const entry = { real: realPnlBps, unreal: 0, pos, fills, fillsB, fillsA, quoted: 0, skipGate: 0, skipCap: 0 };
+
+    // Append to history only if PnL changed (neue Messung)
+    if (!simHistory.length || simHistory[simHistory.length - 1].real !== realPnlBps) {
+      simHistory.push(entry);
+    } else {
+      simHistory[simHistory.length - 1] = entry;
+    }
+
+    updateSimUI();
+
+    const ghostZ  = typeof cfg.ghost_z_threshold  === 'number' ? cfg.ghost_z_threshold.toFixed(3)  : '—';
+    const spreadM = typeof cfg.spread_multiplier   === 'number' ? cfg.spread_multiplier.toFixed(2)   : '—';
+    const minH    = typeof cfg.min_half_spread_bps === 'number' ? cfg.min_half_spread_bps.toFixed(2) : '—';
+    const maxP    = typeof cfg.max_position        === 'number' ? cfg.max_position.toFixed(1)        : '—';
+    const l2cnt   = typeof state.l2_update_count   === 'number' ? state.l2_update_count.toLocaleString('de') : '—';
+    const ghostColor = parseFloat(ghostZ) < 1.2 ? 'var(--red)' : parseFloat(ghostZ) < 1.6 ? 'var(--yellow)' : 'var(--green)';
+
+    document.getElementById('toml-status').innerHTML =
+      `✓ eingelesen &nbsp;·&nbsp; ghost_z_thr=<b style="color:${ghostColor}">${ghostZ}</b>` +
+      ` &nbsp; spread_mult=<b style="color:var(--accent)">${spreadM}</b>` +
+      ` &nbsp; min_half=<b>${minH}</b> &nbsp; max_pos=<b>${maxP}</b>` +
+      ` &nbsp;|&nbsp; L2: <b style="color:var(--green)">${l2cnt}</b>`;
+    document.getElementById('log-status').textContent = `✓ aus sim_config.toml (${simHistory.length} Snapshots)`;
+
+  } catch (err) {
+    document.getElementById('toml-status').textContent = '⚠ Fehler: ' + err.message;
+  }
 }
 
 // Redraw chart on resize

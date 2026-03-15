@@ -29,7 +29,7 @@ use super::regime_analyzer;
 
 /// Interne Darstellung einer L2-Zeile aus der DB.
 /// bids/asks: [(size, price); 20] — identisch zum Researcher
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct L2Row {
     pub timestamp: i64,
     pub bids: [(f64, f64); 20],  // (size, price)

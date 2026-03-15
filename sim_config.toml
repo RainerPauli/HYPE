@@ -1,16 +1,25 @@
 [config]
-sim_size = 1.0
-spread_multiplier = 1.0
-min_half_spread_bps = 4.000000000000002
+sim_size = 5.24
+spread_multiplier = 1.5
+min_half_spread_bps = 2.5
 adv_sel_hard_cap = 3.0
-max_position = 20.0
+max_position = 26.0
 order_refresh_ms = 468
-ghost_z_threshold = 0.8
+ghost_z_threshold = 1.0
+max_loss_bps_session = 500.0
+per_trade_stop_bps = 8.9
+tau_ms_long = 225891
+tau_ms_short = 225891
+ofi_min = 0.01
+vel_min = 0.01
 
 [state]
-position = 19.0
-entry_mid = 36.70326424342104
-realized_pnl = 756.7751797603328
-total_fills = 203
-fills_bid = 111
-fills_ask = 92
+position = -2.233581594153338
+entry_mid = 37.214501425036076
+entry_ts = 1773564517461
+realized_pnl = 486.1832225029708
+total_fills = 966
+fills_bid = 522
+fills_ask = 444
+l2_update_count = 102522
+tick_count = 93398

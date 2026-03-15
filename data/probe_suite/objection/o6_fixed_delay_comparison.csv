@@ -1,3 +1,3 @@
 filter_type,n_total,n_hits,hit_rate
-raw,835,66,0.0790
-fixed_500ms,835,47,0.0563
+raw,2562,200,0.0781
+fixed_500ms,2562,156,0.0609
