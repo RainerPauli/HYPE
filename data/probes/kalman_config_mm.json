@@ -1,6 +1,6 @@
 {
-  "baseline_bps": 0.904,
-  "process_noise": 0.0157,
-  "sensor_noise": 6.288,
-  "variance": 1.572
+  "baseline_bps": 0.899,
+  "process_noise": 0.0142,
+  "sensor_noise": 5.661,
+  "variance": 1.415
 }

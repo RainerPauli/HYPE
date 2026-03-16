@@ -28,6 +28,16 @@ pub struct SimConfig {
     pub tau_ms_long: u64,           // 225s
     #[serde(default = "default_tau_short")]
     pub tau_ms_short: u64,          // 270s
+    #[serde(default = "default_hard_stop_cap")]
+    pub per_trade_stop_hard_cap_bps: f64, // z.B. 22.25 bps (2.5x base)
+    #[serde(default = "default_tp_threshold")]
+    pub tp_threshold_bps: f64,      // 3.0 bps
+    #[serde(default = "default_tp_gravity")]
+    pub tp_gravity_threshold: f64,  // 0.3
+    #[serde(default = "default_leverage")]
+    pub leverage: f64,              // 10.0
+    #[serde(default = "default_boost")]
+    pub boost_factor: f64,          // 3.0
     #[serde(default = "default_ofi_min")]
     pub ofi_min: f64,               // 0.523
     #[serde(default = "default_vel_min")]
@@ -38,6 +48,11 @@ pub struct SimConfig {
 fn default_per_trade_stop() -> f64 { 8.9 }
 fn default_tau_long() -> u64 { 225_000 }
 fn default_tau_short() -> u64 { 270_000 }
+fn default_hard_stop_cap() -> f64 { 8.9 * 2.5 }
+fn default_tp_threshold() -> f64 { 3.0 }
+fn default_tp_gravity() -> f64 { 0.3 }
+fn default_leverage() -> f64 { 10.0 }
+fn default_boost() -> f64 { 3.0 }
 fn default_ofi_min() -> f64 { 0.01 }
 fn default_vel_min() -> f64 { 0.01 }
 
@@ -57,6 +72,8 @@ pub struct SimState {
     pub entry_mid: f64,
     #[serde(default)]
     pub entry_ts: u64,              // Wann wurde die Position eröffnet?
+    #[serde(default = "default_balance")]
+    pub balance: f64,
     #[serde(default)]
     pub realized_pnl: f64,
     #[serde(default)]
@@ -69,20 +86,39 @@ pub struct SimState {
     pub l2_update_count: u64,
     #[serde(default)]
     pub tick_count: u64,
+    #[serde(default)]
+    pub virtual_stop_avoidance_count: u64,
+    #[serde(default)]
+    pub avoided_loss_sum: f64,
+    #[serde(default)]
+    pub tp_damping_count: u64,
+    #[serde(default)]
+    pub tp_extra_alpha_bps: f64,
+    #[serde(default)]
+    pub cumulative_max_unrealized: f64,
+    #[serde(default)]
+    pub total_time_saved_ms: u64,
 }
+
+fn default_balance() -> f64 { 200.0 }
 
 impl Default for SimConfig {
     fn default() -> Self {
         Self {
             sim_size: 1.0,
-            spread_multiplier: 1.5,
-            min_half_spread_bps: 2.5,
-            adv_sel_hard_cap: 3.0,
+            spread_multiplier: 1.0,
+            min_half_spread_bps: 0.1,
+            adv_sel_hard_cap: 1.5,
             max_position: 5.0,
             order_refresh_ms: 468,
-            ghost_z_threshold: 0.5, 
+            ghost_z_threshold: 0.8,
             max_loss_bps_session: 500.0,
             per_trade_stop_bps: default_per_trade_stop(),
+            per_trade_stop_hard_cap_bps: default_hard_stop_cap(),
+            tp_threshold_bps: default_tp_threshold(),
+            tp_gravity_threshold: default_tp_gravity(),
+            leverage: default_leverage(),
+            boost_factor: default_boost(),
             tau_ms_long: default_tau_long(),
             tau_ms_short: default_tau_short(),
             ofi_min: default_ofi_min(),
@@ -127,6 +163,7 @@ pub struct VirtualFillMonitor {
     pub successful_virtual_fills: u64,
     pub total_skips: u64,
     pub last_adjustment_ts: u64,
+    pub last_adjustment_tick: u64,
 }
 
 impl VirtualFillMonitor {
@@ -174,6 +211,7 @@ pub struct SimTrader {
     pub position: f64,           // long > 0, short < 0
     pub entry_mid: f64,          // VWAP Entry-Preis (mid bei Fill)
     pub entry_ts: u64,           // Zeitstempel der ersten Positionseröffnung
+    pub balance: f64,
     pub realized_pnl: f64,       // kumulierter PnL in bps
     pub unrealized_pnl: f64,     // aktueller unrealized (bei offener Position)
     pub total_fills: u64,
@@ -186,7 +224,16 @@ pub struct SimTrader {
     ask_order: Option<VirtualOrder>,
     last_quote_ts: u64,
     pub ticks_since_fill: u64,    // Zähler für Anti-Paralyse
+    pub virtual_stop_avoidance_count: u64,
+    pub avoided_loss_sum: f64,
+    pub tp_damping_count: u64,
+    pub tp_extra_alpha_bps: f64,
+    pub cumulative_max_unrealized: f64,
+    pub trade_max_unrealized: f64,
+    pub total_time_saved_ms: u64,
+    pub current_trade_multiplier: f64, // Track for exit logic
     pub oc_monitor: VirtualFillMonitor,
+    pub last_adj_tick: u64, // For loop damping (Inertia)
 }
 
 impl SimTrader {
@@ -196,7 +243,6 @@ impl SimTrader {
         if config.tau_ms_short == 0 { config.tau_ms_short = default_tau_short(); }
         if config.per_trade_stop_bps <= 0.0 { config.per_trade_stop_bps = default_per_trade_stop(); }
     
-        // Hardening: Ghost-Z Floor erzwingen (Phase 15)
         config.ghost_z_threshold = config.ghost_z_threshold.max(crate::sim_feedback::GHOST_Z_MIN);
 
         Self {
@@ -204,6 +250,7 @@ impl SimTrader {
             position:       state.position,
             entry_mid:     state.entry_mid,
             entry_ts:      state.entry_ts,
+            balance:       state.balance,
             realized_pnl:  state.realized_pnl,
             unrealized_pnl: 0.0,
             total_fills:   state.total_fills,
@@ -216,21 +263,38 @@ impl SimTrader {
             ask_order: None,
             last_quote_ts: 0,
             ticks_since_fill: 0,
+            virtual_stop_avoidance_count: state.virtual_stop_avoidance_count,
+            avoided_loss_sum: state.avoided_loss_sum,
+            tp_damping_count: state.tp_damping_count,
+            tp_extra_alpha_bps: state.tp_extra_alpha_bps,
+            cumulative_max_unrealized: state.cumulative_max_unrealized,
+            trade_max_unrealized: 0.0,
+            total_time_saved_ms: state.total_time_saved_ms,
+            current_trade_multiplier: 1.0,
             oc_monitor: VirtualFillMonitor::default(),
+            last_adj_tick: 0,
         }
     }
+
 
     pub fn get_state(&self, l2_count: u64, tick_count: u64) -> SimState {
         SimState {
             position: self.position,
             entry_mid: self.entry_mid,
             entry_ts: self.entry_ts,
+            balance: self.balance,
             realized_pnl: self.realized_pnl,
             total_fills: self.total_fills,
             fills_bid: self.fills_bid,
             fills_ask: self.fills_ask,
             l2_update_count: l2_count,
             tick_count: tick_count,
+            virtual_stop_avoidance_count: self.virtual_stop_avoidance_count,
+            avoided_loss_sum: self.avoided_loss_sum,
+            tp_damping_count: self.tp_damping_count,
+            tp_extra_alpha_bps: self.tp_extra_alpha_bps,
+            cumulative_max_unrealized: self.cumulative_max_unrealized,
+            total_time_saved_ms: self.total_time_saved_ms,
         }
     }
 
@@ -284,7 +348,8 @@ impl SimTrader {
 
         // 2.2 Phase 18: Alliance Stop-Loss & Tau-Exit
         if self.position != 0.0 {
-            self.check_empirical_exits(mid, ts);
+            self.check_empirical_exits(mid, ts, profile);
+            self.check_dynamic_tp(mid, ts, profile);
         }
 
         // 2.5 Anti-Paralyse Zähler
@@ -338,6 +403,7 @@ impl SimTrader {
         info!("[Sim] ♻️ Nuclear Reset: PnL, Position und Fills gelöscht.");
         self.realized_pnl = 0.0;
         self.unrealized_pnl = 0.0;
+        self.balance = 200.0;
         self.position = 0.0;
         self.entry_mid = 0.0;
         self.entry_ts = 0;
@@ -345,6 +411,14 @@ impl SimTrader {
         self.fills_bid = 0;
         self.fills_ask = 0;
         self.ticks_since_fill = 0;
+        self.virtual_stop_avoidance_count = 0;
+        self.avoided_loss_sum = 0.0;
+        self.tp_damping_count = 0;
+        self.tp_extra_alpha_bps = 0.0;
+        self.cumulative_max_unrealized = 0.0;
+        self.trade_max_unrealized = 0.0;
+        self.total_time_saved_ms = 0;
+        self.current_trade_multiplier = 1.0;
         self.bid_order = None;
         self.ask_order = None;
     }
@@ -352,18 +426,33 @@ impl SimTrader {
     /// Log-Summary — alle 500 L2-Ticks aufrufen.
     pub fn log_summary(&self) {
         info!(
-            "[Sim] pos={:.2} | real={:+.3}bps unreal={:+.3}bps | fills={} (B:{} A:{}) | quoted={} skip_gate={} skip_cap={} | OC_Ratio={:.2}",
+            "[Sim] pos={:.2} | bal={:.1}USD real={:+.3}bps unreal={:+.3}bps | fills={} (B:{} A:{}) | OC_Ratio={:.2}",
             self.position,
+            self.balance,
             self.realized_pnl,
             self.unrealized_pnl,
             self.total_fills,
             self.fills_bid,
             self.fills_ask,
-            self.ticks_quoted,
-            self.ticks_skipped_gate,
-            self.ticks_skipped_cap,
             self.oc_monitor.oc_ratio(),
         );
+
+        if self.virtual_stop_avoidance_count > 0 {
+            info!(
+                "[Sim] 🛡️ Gravity-Stop: avoided_count={} avoided_loss={:.2}bps",
+                self.virtual_stop_avoidance_count, self.avoided_loss_sum
+            );
+        }
+
+        if self.tp_damping_count > 0 {
+            info!(
+                "[Sim] 🎯 TP-Damping: count={} alpha={:.2}bps time_saved={}ms | efficiency={:.1}%",
+                self.tp_damping_count, 
+                self.tp_extra_alpha_bps, 
+                self.total_time_saved_ms,
+                if self.cumulative_max_unrealized > 0.0 { self.realized_pnl / self.cumulative_max_unrealized * 100.0 } else { 0.0 }
+            );
+        }
 
         // Fill-Imbalance Check (Adverse Selection Monitor)
         let total = self.fills_bid + self.fills_ask;
@@ -375,32 +464,154 @@ impl SimTrader {
         }
     }
 
-    fn check_empirical_exits(&mut self, mid: f64, ts: u64) {
-        // 1. Stop-Loss check (8.9 bps für HYPE)
-        if self.unrealized_pnl < -self.config.per_trade_stop_bps {
-            info!("[Sim] 🛑 Stop-Loss ausgelöst ({:.2} bps < -{:.2} bps)", self.unrealized_pnl, self.config.per_trade_stop_bps);
+    fn check_empirical_exits(&mut self, mid: f64, ts: u64, profile: Option<&crate::profile_builder::HypeProfile>) {
+        if self.position == 0.0 { return; }
+
+        let base_stop = self.config.per_trade_stop_bps;
+        let mut dynamic_stop = base_stop;
+
+        // --- Phase 20: Adaptive Cyber-Stop (Gravity-Stop) ---
+        if let Some(p) = profile {
+            // 1. Directional Gravity Damping
+            // Wir weiten den Puffer nur, wenn die Gravity zur Mean Reversion einlädt.
+            let is_underwater = if self.position > 0.0 { mid < self.entry_mid } else { mid > self.entry_mid };
+            
+            let mut adaptive_buffer = 0.0;
+            if is_underwater {
+                // Gravity-Damping: bis zu 75% Weitung bei hoher Gravity
+                let gravity_damping = base_stop * (p.market_gravity_score * 0.75);
+                
+                // Volatility-Adaptive Stretch: Stop muss bei Rauschen "atmen"
+                let vola_stretch = base_stop * (p.vpin * 0.5 + p.spread_volatility * 50.0);
+                
+                adaptive_buffer = gravity_damping + vola_stretch;
+
+            // --- Phase 23: Sensitive Exit for Large Positions ---
+            if self.current_trade_multiplier > 1.5 {
+                // Bei großen Positionen dämpfen wir den Atmen-Puffer
+                adaptive_buffer *= 0.5;
+            }
+
+                // 2. Ghost-Override (Veto)
+                // Wenn der Trend-Indikator massiv gegen uns schlägt, Puffer sofort terminieren.
+                let ghost_veto = match p.ghost_direction.as_str() {
+                    "Bid" => self.position > 0.0, // Long-Gefahr: Bids verschwinden
+                    "Ask" => self.position < 0.0, // Short-Gefahr: Asks verschwinden
+                    _ => false,
+                };
+                if ghost_veto && p.ghost_z > 2.0 {
+                    adaptive_buffer = 0.0;
+                }
+            }
+
+            // 3. Exponential Time-Decay
+            // Je länger wir "hoffen", desto enger wird der Stop wieder.
+            if self.entry_ts > 0 {
+                let duration_ms = ts.saturating_sub(self.entry_ts);
+                let tau_limit = if self.position > 0.0 { p.tau_long_ms } else { p.tau_short_ms };
+                let tau_eff = tau_limit.max(60_000) as f64; // min 60s für den Decay-Scale
+                
+                let decay_factor = (-(duration_ms as f64) / tau_eff).exp();
+                dynamic_stop = base_stop + (adaptive_buffer * decay_factor);
+            }
+        }
+
+        // 4. Sicherheits-Schranke (Hard-Cap)
+        let hard_cap = self.config.per_trade_stop_hard_cap_bps;
+        dynamic_stop = dynamic_stop.min(hard_cap);
+
+        // --- Phase 22: Risk-Free-Profit Trailing (Break-Even Shield) ---
+        if self.unrealized_pnl > 3.0 {
+            // Stop-Loss auf Entry + 0.5 bps hochziehen
+            // Wir simulieren das, indem wir dynamic_stop auf einen Wert setzen, 
+            // der bei unrealized_pnl < 0.5 bps triggert.
+            // Formel: unrealized_pnl < -dynamic_stop -> liquidation.
+            // Wir wollen Trigger bei unrealized_pnl < 0.5. Das ist -dynamic_stop = 0.5 => dynamic_stop = -0.5.
+            dynamic_stop = -0.5; 
+        }
+
+        // 5. Execution Check
+        if self.unrealized_pnl < -dynamic_stop {
+            info!(
+                "[Sim] 🛑 Stop-Loss ausgelöst ({:.2} bps < -{:.2} bps) | base={:.2}", 
+                self.unrealized_pnl, dynamic_stop, base_stop
+            );
             self.liquidate_position(mid);
             return;
         }
 
-        // 2. Tau-Exit check (Long 225s, Short 270s)
-        if self.entry_ts == 0 { return; } // Keine Position bekannt
+        // Audit: Tracking der Stop-Loss Vermeidung
+        if self.unrealized_pnl < -base_stop {
+            self.virtual_stop_avoidance_count += 1;
+            self.avoided_loss_sum += self.unrealized_pnl.abs() - base_stop;
+        }
 
+        // 6. Klassischer Tau-Exit check
+        if self.entry_ts == 0 { return; }
         let duration_ms = ts.saturating_sub(self.entry_ts);
         let tau_limit = if self.position > 0.0 { self.config.tau_ms_long } else { self.config.tau_ms_short };
-        
-        // Robustheit: min 1s Tau-Limit & duration > 0
         let effective_tau = tau_limit.max(1000); 
 
-        if duration_ms > 0 && duration_ms >= effective_tau {
+        if duration_ms >= effective_tau {
             info!("[Sim] ⏳ Tau-Zeit abgelaufen ({}ms >= {}ms, pos={:.2})", duration_ms, effective_tau, self.position);
             self.liquidate_position(mid);
+        }
+    }
+
+    fn check_dynamic_tp(&mut self, mid: f64, ts: u64, profile: Option<&crate::profile_builder::HypeProfile>) {
+        if self.position == 0.0 { return; }
+        
+        // --- Phase 22: Take-Profit-Damping (TPD) ---
+        if let Some(p) = profile {
+            let mut effective_tp_threshold = self.config.tp_threshold_bps;
+            
+            // --- Phase 23: Hard-Exit for Large Positions ---
+            if self.current_trade_multiplier > 1.5 {
+                effective_tp_threshold = 1.0; // Sofort sichern bei 1.0 bps
+            }
+
+            if self.unrealized_pnl > effective_tp_threshold { 
+                // 1. Momentum-Sättigungs Weiche
+                // Gravity-Exit nur, wenn auch das Momentum stagniert.
+                let gravity_fade = p.market_gravity_score < self.config.tp_gravity_threshold && p.mlofi_exp.abs() < 0.10;
+                
+                // 2. OFI-Veto (Trend-Umkehr)
+                let ofi_reversal = if self.position > 0.0 { p.mlofi_exp < -0.05 } else { p.mlofi_exp > 0.05 };
+                
+                if gravity_fade || ofi_reversal {
+                    let reason = if ofi_reversal { "OFI-Reversal" } else { "Gravity-Fade" };
+                    
+                    self.tp_damping_count += 1;
+                    
+                    // Tracking: Zeit-Delta & Alpha
+                    let duration_ms = ts.saturating_sub(self.entry_ts);
+                    let tau_limit = if self.position > 0.0 { self.config.tau_ms_long } else { self.config.tau_ms_short };
+                    if tau_limit > duration_ms {
+                        self.total_time_saved_ms += tau_limit - duration_ms;
+                    }
+                    self.tp_extra_alpha_bps += self.unrealized_pnl;
+
+                    info!("[Sim] 🎯 TP-Damping Exit ({}) | pnl={:.2}bps", reason, self.unrealized_pnl);
+                    self.liquidate_position(mid);
+                }
+            }
         }
     }
 
     fn liquidate_position(&mut self, _mid: f64) {
         // Einfache Liquidierung zum Mid-Preis (konservativ, simuliert Taker-Exit)
         self.realized_pnl += self.unrealized_pnl;
+        
+        // Cumulative max profit update
+        self.cumulative_max_unrealized += self.trade_max_unrealized;
+        
+        // Balance Update (PnL ist in bps)
+        let pnl_factor = self.unrealized_pnl / 10_000.0;
+        self.balance *= 1.0 + pnl_factor;
+
+        self.trade_max_unrealized = 0.0;
+        self.current_trade_multiplier = 1.0;
+
         self.position = 0.0;
         self.entry_mid = 0.0;
         self.entry_ts = 0;
@@ -502,6 +713,11 @@ impl SimTrader {
         }
         let direction = self.position.signum();
         self.unrealized_pnl = (mid - self.entry_mid) / self.entry_mid * 10_000.0 * direction;
+        
+        // Trade-spezifisches Max tracken
+        if self.unrealized_pnl > self.trade_max_unrealized {
+            self.trade_max_unrealized = self.unrealized_pnl;
+        }
     }
 
     fn refresh_orders(
@@ -527,11 +743,39 @@ impl SimTrader {
             
             // Stationary & Gravity suggest a floor for activity
             if p.stationary_score > 0.95 || p.market_gravity_score > 0.95 {
-                z_floor = 0.35; // Base activity level
+                z_floor = 0.15; // Hardened floor (was 0.35) to prevent quiet noise-trading
             }
         }
         
-        let effective_ghost_z_threshold = (self.config.ghost_z_threshold - confidence_boost).max(0.2);
+        let mut effective_ghost_z_threshold = (self.config.ghost_z_threshold - confidence_boost).max(0.25); // Hard floor 0.25
+
+        // --- Phase 24.2: H4 Pre-Opening Weighting (Asia Open) ---
+        if let Some(p) = profile {
+            if p.utc_hour == 0 {
+                effective_ghost_z_threshold = (effective_ghost_z_threshold - 0.1).max(0.1);
+            }
+        }
+
+        // --- Phase 24.1: OC Feedback Loop (Cybernetic Autonomy) ---
+        // Every 1000 ticks, we evaluate if we are missing too many quotes
+        let total_ticks = self.ticks_quoted + self.ticks_skipped_gate + self.ticks_skipped_cap;
+        if total_ticks.saturating_sub(self.last_adj_tick) >= 1000 {
+            let oc_ratio = self.oc_monitor.oc_ratio();
+            if oc_ratio > 0.60 {
+                let old_th = self.config.ghost_z_threshold;
+                self.config.ghost_z_threshold = (old_th - 0.05).max(0.1);
+                info!("🧠 OC-Feedback: High Opportunity Cost ({:.2}) -> ghost_z_threshold decreased: {:.2} -> {:.2}", 
+                    oc_ratio, old_th, self.config.ghost_z_threshold);
+                
+                // Tau-Adjustment: Aggressively seek liquidity if OC is massive
+                if oc_ratio > 0.70 {
+                    self.config.tau_ms_long = (self.config.tau_ms_long as f64 * 0.9) as u64;
+                    self.config.tau_ms_short = (self.config.tau_ms_short as f64 * 0.9) as u64;
+                    info!("🧠 OC-Feedback: Massive Opportunity Cost ({:.2}) -> Tau decreased by 10%", oc_ratio);
+                }
+            }
+            self.last_adj_tick = total_ticks;
+        }
 
         // ── Phase 12: Cybernetic Acceleration ──
         // 1. Momentum Scaling: Spread bei steilen Kurven exponentiell weiten
@@ -610,13 +854,32 @@ impl SimTrader {
             (filtered_adv_sel * self.config.spread_multiplier).max(self.config.min_half_spread_bps);
 
         // --- Phase 15 & 16: Profile-Aware & Anti-Paralysis ---
-        let mut size_mult = 1.0;
-        let mut oracle_bias_bid = 1.0;
-        let mut oracle_bias_ask = 1.0;
-        let mut profile_spread_mult = 1.0;
+    let mut size_mult = 1.0;
+    let mut oracle_bias_bid = 1.0;
+    let mut oracle_bias_ask = 1.0;
+    let mut profile_spread_mult = 1.0;
 
-        if let Some(p) = profile {
-            // 1. MRP Scaling: Hoher MRP (Reversion) -> Engere Spreads
+    if let Some(p) = profile {
+        // --- Phase 23: Convex Scaling Engine ---
+        let confidence_boost = (p.confidence_score - 0.5).max(0.0) * self.config.boost_factor;
+        let mut final_boost = confidence_boost;
+
+        // House Money Amplification (v2.3.1)
+        if self.realized_pnl > 0.0 {
+            // "Hausgeld-Strategie": Verstärkter Turbo (1.7x)
+            final_boost *= 1.7;
+        } else if p.confidence_score > 0.85 {
+            // Auch bei leichtem Minus erlauben wir Boost, wenn Confidence überragend ist
+            final_boost *= 0.8; 
+        } else {
+            // Standard-Bremse bei Minus
+            final_boost *= 0.5;
+        }
+
+        size_mult = (1.0 + final_boost).min(2.5);
+        self.current_trade_multiplier = size_mult;
+
+        // 1. MRP Scaling: Hoher MRP (Reversion) -> Engere Spreads
             let mrp_scale = (1.2 - p.mean_reversion_pressure).clamp(0.7, 1.3);
             profile_spread_mult *= mrp_scale;
 
@@ -645,11 +908,12 @@ impl SimTrader {
 
             // 3. MEE Dynamic Size & Leverage Safety Belt
             // Base leverage boost from confidence
-            let leverage_boost = 1.0 + confidence_boost * 2.0; // max 1.7x boost
-            let effective_leverage = (1.0 - p.inventory_risk_score).max(0.1) * leverage_boost;
+            // let leverage_boost = 1.0 + confidence_boost * 2.0; // max 1.7x boost
+            // let effective_leverage = (1.0 - p.inventory_risk_score).max(0.1) * leverage_boost;
             
-            size_mult = (p.mee_score / 100.0).clamp(0.1, 1.0) * effective_leverage;
-            if p.mee_score > 85.0 { size_mult *= 1.5; } // Extra boost from user spec
+            // size_mult is now set by Phase 23, so we adjust it here
+            // size_mult = (p.mee_score / 100.0).clamp(0.1, 1.0) * effective_leverage;
+            // if p.mee_score > 85.0 { size_mult *= 1.5; } // Extra boost from user spec
 
             // 4. Oracle Inventory Bias
             if p.oracle_spread_filtered > 0.5 {
@@ -724,18 +988,34 @@ impl SimTrader {
         let current_size_bid = (self.config.sim_size * size_mult_bid).max(0.1);
         let current_size_ask = (self.config.sim_size * size_mult_ask).max(0.1);
 
+     let mut final_bid_sz = current_size_bid;
+    let mut final_ask_sz = current_size_ask;
+
+    // Margin Safety Check (90% Cap)
+    let buying_power = self.balance * self.config.leverage * 0.9;
+    let max_sz = (buying_power / mid).max(0.01);
+    
+    if final_bid_sz > max_sz {
+        // warn!("[Sim] ⚠️ Margin Cap Bid: {:.2} -> {:.2}", final_bid_sz, max_sz); // Commented out to avoid excessive logging
+        final_bid_sz = max_sz;
+    }
+    if final_ask_sz > max_sz {
+        // warn!("[Sim] ⚠️ Margin Cap Ask: {:.2} -> {:.2}", final_ask_sz, max_sz); // Commented out to avoid excessive logging
+        final_ask_sz = max_sz;
+    }
+
         // Position-Cap
         if self.position < self.config.max_position {
             self.bid_order = Some(VirtualOrder {
                 price: bid_px,
-                size: current_size_bid,
+                size: final_bid_sz,
             });
         }
 
         if self.position > -self.config.max_position {
             self.ask_order = Some(VirtualOrder {
                 price: ask_px,
-                size: current_size_ask,
+                size: final_ask_sz,
             });
         }
     }
