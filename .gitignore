@@ -1,16 +1,25 @@
-﻿*
-!Cargo.toml
-!sim_config.toml
-!hype_analyzer.html
-!.gitignore
-!src/
-!src/**
-!data/
-!data/probes/
-!data/probes/*.json
-!data/probe_suite/
-!data/probe_suite/**
-data/*.db
-data/*.db-shm
-data/*.db-wal
-target/
+﻿# --- System & Build ---
+/target/
+Cargo.lock
+.DS_Store
+Thumbs.db
+
+# --- Datenbanken (Das Herz des Datenmülls) ---
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+/data/*.db
+
+# --- Große Forschungsdaten (Die Push-Blocker) ---
+# Wir ignorieren alle CSVs und JSONs in den Probe-Ordnern, 
+# da diese Gigabytes groß werden können.
+**/*.csv
+**/*.json
+**/*.log
+/data/probe_suite/
+/data/probes/
+
+# --- Erlaubte Dateien (Whitelist) ---
+# Falls du bestimmte Configs im data-Ordner behalten willst:
+!/data/sim_config.toml

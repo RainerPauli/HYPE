@@ -1,0 +1,256 @@
+E:\hype> tree /f /a
+Auflistung der Ordnerpfade für Volume E
+Volumeseriennummer : 6834-50D7
+E:.
+|   .gitignore
+|   Cargo.lock
+|   Cargo.toml
+|   hype_analyzer.html
+|   sim_config.toml
+|   sim_history.js
+|
++---dashboard
+|   |   dashboard.css
+|   |   dashboard.js
+|   |   HYPE Performance Dashboard.html
+|   |   index.html
+|   |
+|   \---HYPE Performance Dashboard_files
+|           apexcharts
+|           css2
+|           dashboard.css
+|           dashboard.js
+|           sim_history.js
+|
++---data
+|   |   hype.db
+|   |   hype.db-shm
+|   |   hype.db-wal
+|   |   probes.db
+|   |   probes.db-shm
+|   |   probes.db-wal
+|   |   sim_history.js
+|   |   sim_history.json
+|   |   weights_config.json
+|   |
+|   +---probes
+|   |       hype_profile.json
+|   |       kalman_config_mm.json
+|   |       probes.db
+|   |
+|   \---probe_suite
+|       +---decay
+|       |       m1_edge_decay.csv
+|       |       m2_mae_mfe.csv
+|       |       m3_signal_persistence.csv
+|       |       m4_ofi_depth.csv
+|       |       m5_stability.csv
+|       |
+|       +---h1_flow_calibration
+|       |       flow_calibration.csv
+|       |
+|       +---h2_ghost_timing
+|       |       ghost_timing.csv
+|       |
+|       +---h3_regime_edge
+|       |       regime_edge.csv
+|       |
+|       +---h4_session_edge
+|       |       session_edge.csv
+|       |
+|       +---mm_market
+|       |       kalman_config_mm.json
+|       |       mm_probe_results.csv
+|       |
+|       +---objection
+|       |       o1_tau_extended.csv
+|       |       o1_tau_raw.csv
+|       |       o2_exit_simulation.csv
+|       |       o3_ghost_direction.csv
+|       |       o4_vola_shape.csv
+|       |       o5_signal_comparison.csv
+|       |       o6_fixed_delay_comparison.csv
+|       |       o6_persistence_timing.csv
+|       |       o7_maker_feasibility.csv
+|       |
+|       +---orderflow
+|       |       asymmetry.csv
+|       |       book_full.csv
+|       |       book_levels.csv
+|       |       book_shape.csv
+|       |       decay_sensitivity.csv
+|       |       tau_fine.csv
+|       |       tau_peaks.csv
+|       |
+|       \---shlong
+|               shlong_results.csv
+|
++---docs
+|       HYPE-TRADE.md
+|       hype-trader.skill
+|       HYPE_SKILL.md
+|       kybernetischer_sim_feedback_loop.svg
+|       PROBE_REPORTS_KONSOLIDIERT.md
+|       Struktur.txt
+|       Walkthrough0313-13h
+|       Walkthrough0313-13_15h
+|       Walkthrough0313-14_15h
+|       Walkthrough0313-14_30h
+|       Walkthrough0313_23h.md
+|       Walkthrough0314_17-46
+|       Walkthrough0314_18-30
+|       WalkthroughCyberneticLoop
+|       WalkthroughHypeProfileHealing
+|       Warnungen_entfernen.txt
+|
++---src
+    |   config.rs
+    |   entry.rs
+    |   exit.rs
+    |   lib.rs
+    |   main.rs
+    |   main_fixed_loop.rs.snippet
+    |   profile_builder.rs
+    |   profit_audit.rs
+    |   sim_feedback.rs
+    |   sim_trader.rs
+    |   storage.rs
+    |   timestamp.rs
+    |   types.rs
+    |   ws_asset_ctx.rs
+    |   ws_l2book.rs
+    |   ws_trades.rs
+    |
+    +---analyzers
+    |       adverse_selection.rs
+    |       book_integrity.rs
+    |       ctx_analyzer.rs
+    |       exit_analyzer.rs
+    |       jump_detector.rs
+    |       l2book_analyzer.rs
+    |       mod.rs
+    |       quantum_heatmap.rs
+    |       regime_analyzer.rs
+    |       trades_analyzer.rs
+    |
+    +---filters
+    |       kalman.rs
+    |       mod.rs
+    |       state_manager.rs
+    |
+    \---probe_suite
+            a_orderflow.rs
+            common.rs
+            h1_flow_calibration.rs
+            h2_ghost_timing.rs
+            h3_regime_edge.rs
+           h4_session_edge.rs
+            main.rs
+            mm_market.rs
+            mod.rs
+            m_decay.rs
+            o_objection.rs
+            probe_store.rs
+            s_shlong.rs
+
+
+FullName                                                            SizeKB
+--------                                                            ------
+E:\hype\.gitignore                                                    0,49
+E:\hype\Cargo.lock                                                    49,7
+E:\hype\Cargo.toml                                                    0,95
+E:\hype\hype_analyzer.html                                           88,22
+E:\hype\sim_config.toml                                               0,86
+E:\hype\sim_history.js                                               169,9
+E:\hype\dashboard\dashboard.css                                       5,68
+E:\hype\dashboard\dashboard.js                                        6,17
+E:\hype\dashboard\HYPE Performance Dashboard.html                   358,33
+E:\hype\dashboard\index.html                                          4,32
+E:\hype\dashboard\HYPE Performance Dashboard_files\apexcharts       509,54
+E:\hype\dashboard\HYPE Performance Dashboard_files\css2               7,24
+E:\hype\dashboard\HYPE Performance Dashboard_files\dashboard.css      5,68
+E:\hype\dashboard\HYPE Performance Dashboard_files\dashboard.js       6,17
+E:\hype\dashboard\HYPE Performance Dashboard_files\sim_history.js    69,44
+E:\hype\data\hype.db                                                444664
+E:\hype\data\hype.db-shm                                                32
+E:\hype\data\hype.db-wal                                           4031,52
+E:\hype\data\probes.db                                                 148
+E:\hype\data\probes.db-shm                                              32
+E:\hype\data\probes.db-wal                                               0
+E:\hype\data\sim_history.js                                         294,58
+E:\hype\data\sim_history.json                                       294,56
+E:\hype\data\weights_config.json                                      0,24
+E:\hype\data\probes\hype_profile.json                                 2,89
+E:\hype\data\probes\kalman_config_mm.json                              0,1
+E:\hype\data\probes\probes.db                                         1860
+E:\hype\data\probes\probes.db-shm                                       32
+E:\hype\data\probes\probes.db-wal                                     0,03
+E:\hype\data\probe_suite\decay\m1_edge_decay.csv                    444,47
+E:\hype\data\probe_suite\decay\m2_mae_mfe.csv                       175,07
+E:\hype\data\probe_suite\decay\m3_signal_persistence.csv               0,2
+E:\hype\data\probe_suite\decay\m4_ofi_depth.csv                       6,93
+E:\hype\data\probe_suite\decay\m5_stability.csv                       1,17
+E:\hype\data\probe_suite\h1_flow_calibration\flow_calibration.csv        0
+E:\hype\data\probe_suite\h2_ghost_timing\ghost_timing.csv             6,09
+E:\hype\data\probe_suite\h3_regime_edge\regime_edge.csv               8,59
+E:\hype\data\probe_suite\h4_session_edge\session_edge.csv             1,19
+E:\hype\data\probe_suite\mm_market\kalman_config_mm.json               0,1
+E:\hype\data\probe_suite\mm_market\mm_probe_results.csv           15740,71
+E:\hype\data\probe_suite\objection\o1_tau_extended.csv                0,22
+E:\hype\data\probe_suite\objection\o1_tau_raw.csv                    408,1
+E:\hype\data\probe_suite\objection\o2_exit_simulation.csv             0,72
+E:\hype\data\probe_suite\objection\o3_ghost_direction.csv             0,23
+E:\hype\data\probe_suite\objection\o4_vola_shape.csv                  0,42
+E:\hype\data\probe_suite\objection\o5_signal_comparison.csv           0,18
+E:\hype\data\probe_suite\objection\o6_fixed_delay_comparison.csv      0,08
+E:\hype\data\probe_suite\objection\o6_persistence_timing.csv          0,11
+E:\hype\data\probe_suite\objection\o7_maker_feasibility.csv           0,19
+E:\hype\data\probe_suite\orderflow\asymmetry.csv                      0,07
+E:\hype\data\probe_suite\orderflow\book_full.csv                      0,11
+E:\hype\data\probe_suite\orderflow\book_levels.csv                    0,44
+E:\hype\data\probe_suite\orderflow\book_shape.csv                     0,32
+E:\hype\data\probe_suite\orderflow\decay_sensitivity.csv              0,17
+E:\hype\data\probe_suite\orderflow\tau_fine.csv                       3,21
+E:\hype\data\probe_suite\orderflow\tau_peaks.csv                       0,1
+E:\hype\data\probe_suite\shlong\shlong_results.csv                481068,6
+E:\hype\src\config.rs                                                 0,64
+E:\hype\src\entry.rs                                                  6,17
+E:\hype\src\exit.rs                                                   5,79
+E:\hype\src\lib.rs                                                    0,26
+E:\hype\src\main.rs                                                  29,79
+E:\hype\src\profile_builder.rs                                       23,17
+E:\hype\src\profit_audit.rs                                          12,58
+E:\hype\src\sim_feedback.rs                                           5,57
+E:\hype\src\sim_trader.rs                                            43,09
+E:\hype\src\storage.rs                                                6,09
+E:\hype\src\timestamp.rs                                              2,04
+E:\hype\src\types.rs                                                  0,57
+E:\hype\src\ws_asset_ctx.rs                                           4,24
+E:\hype\src\ws_l2book.rs                                              4,09
+E:\hype\src\ws_trades.rs                                              4,45
+E:\hype\src\analyzers\adverse_selection.rs                            3,82
+E:\hype\src\analyzers\book_integrity.rs                               4,38
+E:\hype\src\analyzers\ctx_analyzer.rs                                 4,26
+E:\hype\src\analyzers\exit_analyzer.rs                                5,49
+E:\hype\src\analyzers\jump_detector.rs                                2,66
+E:\hype\src\analyzers\l2book_analyzer.rs                             12,39
+E:\hype\src\analyzers\mod.rs                                          0,24
+E:\hype\src\analyzers\quantum_heatmap.rs                              4,76
+E:\hype\src\analyzers\regime_analyzer.rs                              6,09
+E:\hype\src\analyzers\trades_analyzer.rs                              5,73
+E:\hype\src\filters\kalman.rs                                         1,43
+E:\hype\src\filters\mod.rs                                            0,11
+E:\hype\src\filters\state_manager.rs                                  2,31
+E:\hype\src\probe_suite\a_orderflow.rs                               17,52
+E:\hype\src\probe_suite\common.rs                                     6,71
+E:\hype\src\probe_suite\h1_flow_calibration.rs                        7,61
+E:\hype\src\probe_suite\h2_ghost_timing.rs                           12,25
+E:\hype\src\probe_suite\h3_regime_edge.rs                            19,72
+E:\hype\src\probe_suite\h4_session_edge.rs                            4,77
+E:\hype\src\probe_suite\main.rs                                       9,99
+E:\hype\src\probe_suite\mm_market.rs                                 29,42
+E:\hype\src\probe_suite\mod.rs                                        2,98
+E:\hype\src\probe_suite\m_decay.rs                                   12,03
+E:\hype\src\probe_suite\o_objection.rs                               19,74
+E:\hype\src\probe_suite\probe_store.rs                                  14
+E:\hype\src\probe_suite\s_shlong.rs                                   9,26

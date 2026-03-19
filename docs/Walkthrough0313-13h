@@ -1,0 +1,49 @@
+# Physics-Trader v5.16.0 - Status der Diagnostik & Optimierung
+
+Wir haben die Diagnostik der 7 blockierten Assets abgeschlossen und arbeiten nun an der Wiederherstellung der Profitabilität im aktuellen Mean-Reversion-Regime.
+
+## 1. Implementierte Änderungen (Code)
+
+*   **Counter[13]-Split**: In `types.rs` und `entry_exit.rs` wurde der Sammelzähler [13] in 5 spezifische Zähler (VPIN, Micro-Lead, Funding, Fill-Rate, Regime) aufgeteilt. Dies erlaubt beim nächsten Lauf eine exakte Identifikation der Blocker.
+*   **Backtest-Drawdown**: Die Drawdown-Schranke wurde im OOS-Backtest auf 25% erhöht, um "Feedback-Blockaden" während der Diagnose zu verhindern.
+
+## 2. Laufende Experimente zur Profitabilität
+
+Das Kernproblem ist laut Analyse, dass das System aktuell **Momentum kauft**, während die Märkte zu >99% **oszillieren** (Mean-Reversion). Dies führt zu Käufen an lokalen Tops.
+
+Bisherige Versuche:
+
+| Versuch | Setup | Ergebnis | Erkenntnis |
+| :--- | :--- | :--- | :--- |
+| **Trial 1** | Signal invertiert (Short bei Impulse) | WR 9.9% (Verlust) | Der `Signal-Reversal` Guard (Coherence) schließt Trades sofort bei Snapbacks, was zu Spread-Verlusten führt. |
+| **Trial 2** | Signal normal, Coherence-Guard aus | WR 15.6% (Verlust) | Trades halten länger (~73s), aber die Richtung (Momentum) ist im MR-Markt fundamental falsch. |
+| **Trial 3** | Invertiert + Coherence-Guard aus | WR ~18-20% | Besser, aber Chaos-Schutz (Entropy) killt 39% der profitablen Reversals zu früh. |
+| **Trial 4** | Invertiert + ALLE Guards aus | WR ~22% | **Das Signal ist strukturell defekt.** Invertierung hilft nicht; das Signal ist in beiden Richtungen unprofitabel (Stop-Loss Dominanz). |
+
+### Experiment 5: Physical Alpha Synthesis (Direct Probe Signal)
+**Hypothese**: Bypassing evolved formulas and using raw MRP (Mean Reversion Pressure) + Stationary Score + VPIN filter directly captures the physical edge.
+
+| Metric | Result |
+|--------|--------|
+| **Total Trades** | 12,577 |
+| **Win Rate** | **18.17%** |
+| **Profit Factor** | **0.24** |
+| **Avg PnL** | **-0.39 bps** |
+| **Primary Exits** | 51.6% Stop-Loss, 47.5% Time (Tau) |
+
+**Analyse**: Auch der direkte physikalische Zugang scheitert. Die extrem niedrige Win-Rate deutet darauf hin, dass entweder die Richtung (MRP) im aktuellen Regime kontraindiziert ist oder dass "Mean Reversion" bei diesen Zeitfenstern (Tau ~5-50s) durch Momentum-Drift dominiert wird.
+
+## Schlussfolgerung & Strategischer Pivot
+Alle Versuche (1-5), sowohl mit AST-basierten als auch mit rein physikalischen Signalen, zeigen in der Paper-Simulation massive Verluste im aktuellen Mean-Reversion-Testregime.
+
+1. **AST-Formeln**: Sind strukturell auf Momentum oder Rauschen kalibriert.
+2. **Physikalische Probes**: MRP ist ein schlechter Predictor, wenn er nicht durch einen zeitlichen oder volumetrischen Trigger (z.B. OFI-Spike) bestätigt wird.
+3. **Stop-Loss Dominanz**: Die hohe Stop-Loss Rate zeigt, dass Entries oft am Anfang einer weiteren Ausdehnung (Expansion) stattfinden, statt an der Erschöpfung (Exhaustion).
+
+**Nächster Fokus**: Rückkehr zur Evolution der Hyper-Parameter (Thresholds) statt der Signale, oder Implementierung eines "Momentum-Filter" für MR-Entries.
+
+## 3. Nächste Schritte: Empirische Alpha-Synthese
+Da die gewalteten AST-Formeln (Evolution) im aktuellen Regime versagen, werden wir nun die **Probes** direkt nutzen:
+1.  **MRP-Alpha**: Nutzung von `mean_reversion_pressure` (MRP) als primäres Signal.
+2.  **VPIN/Entropy Filter**: Korrelation von Informed Flow (VPIN) und Chaos (Entropy).
+3.  **Physical Signal**: Bau eines Signals, das ausschließlich auf den empirischen Daten der Probes basiert.

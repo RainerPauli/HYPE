@@ -1,0 +1,230 @@
+E:\hype\
+├── Cargo.toml                 ← 2 Binaries: hype + hype_probes
+├── config.toml                ← ⬅ NEU: Statische Schwellenwerte (einmalig)
+├── live_params.json           ← ⬅ NEU: Dynamische/empirische Parameter (auto-updated)
+├── sim_config.toml            ← Cybernetisches Gedächtnis (bleibt)
+├── sim_history.js             ← Dashboard-Daten (bleibt)
+│
+├── dashboard/                 ← Frontend (unverändert)
+│
+├── data/
+│   ├── hype.db               ← SQLite WAL (L2/Trades/Context)
+│   ├── probes/
+│   │   ├── probes.db         ← Probe-Ergebnisse
+│   │   ├── hype_profile.json ← Alle 5 Min (ProfileBuilder-Output)
+│   │   └── kalman_config_mm.json
+│   └── weights_config.json   ← Autonomous Weights (bleibt)
+│
+└── src/
+    ├── main.rs               ← Orchestrierung (dünn!)
+    ├── lib.rs                ← Public API exports
+    │
+    ├── config/               ← ⬅ NEU: Konfigurations-Management
+    │   ├── mod.rs
+    │   ├── static_config.rs  ← Lädt config.toml (Thresholds, Konstanten)
+    │   └── live_params.rs    ← Lädt/schreibt live_params.json (empirische Werte)
+    │
+    ├── signals/              ← ⬅ NEU: 3-Ebenen-Signal-Architektur
+    │   ├── mod.rs
+    │   ├── structure.rs      ← 5 Struktur-Dimensionen (Spannung, Regime, Liquidität, Druck, Energie)
+    │   ├── trigger.rs        ← Dual-Z-Score System (tick + zeit)
+    │   └── confirmation.rs   ← Maker-Feasibility, Slippage-Check, Cross-Validation
+    │
+    ├── execution/            ← ⬅ NEU: Order-Logik
+    │   ├── mod.rs
+    │   ├── offset_calculator.rs  ← Optimale Order-Distanz Formel
+    │   ├── slippage_estimator.rs ← Live-Slippage-Tracking
+    │   └── order_builder.rs  ← Reduce-Only, Post-Only, Size-Scaling
+    │
+    ├── exit/                 ← ⬅ NEU: Exit-Engine
+    │   ├── mod.rs
+    │   ├── structural.rs     ← Elasticity-Monitoring
+    │   ├── temporal.rs       ← Tau-Management (Long/Short getrennt)
+    │   └── adaptive.rs       ← Z-Score-Collapse-Detection
+    │
+    ├── analyzers/            ← Bestehende Analyzer (refactor later)
+    │   ├── mod.rs
+    │   ├── l2book_analyzer.rs
+    │   ├── trades_analyzer.rs
+    │   ├── ctx_analyzer.rs
+    │   ├── regime_analyzer.rs
+    │   ├── book_integrity.rs
+    │   ├── jump_detector.rs
+    │   ├── adverse_selection.rs
+    │   ├── exit_analyzer.rs
+    │   └── quantum_heatmap.rs
+    │
+    ├── filters/              ← Bestehende Filter (Kalman, StateManager)
+    │   ├── mod.rs
+    │   ├── kalman.rs
+    │   └── state_manager.rs
+    │
+    ├── probe_suite/          ← Bestehende Probes (bleibt separat)
+    │   ├── mod.rs
+    │   ├── main.rs
+    │   ├── probe_store.rs
+    │   ├── common.rs
+    │   ├── s_shlong.rs
+    │   ├── m_decay.rs
+    │   ├── o_objection.rs
+    │   ├── a_orderflow.rs
+    │   ├── mm_market.rs
+    │   ├── h1_flow_calibration.rs
+    │   ├── h2_ghost_timing.rs
+    │   ├── h3_regime_edge.rs
+    │   └── h4_session_edge.rs
+    │
+    ├── sim_trader.rs         ← MM-Simulation (refactor zu execution/)
+    ├── sim_feedback.rs       ← Cybernetisches Feedback (bleibt)
+    ├── profile_builder.rs    ← Profile-Erstellung (bleibt)
+    ├── storage.rs            ← SQLite WAL-Management (bleibt)
+    ├── timestamp.rs          ← Zeit-Utilities (bleibt)
+    ├── types.rs              ← Gemeinsame Datentypen (bleibt)
+    ├── ws_l2book.rs          ← WebSocket L2 (bleibt)
+    ├── ws_trades.rs          ← WebSocket Trades (bleibt)
+    └── ws_asset_ctx.rs       ← WebSocket Context (bleibt)
+
+PS E:\hype> Get-HypeTree
++-- dashboard
+|  +-- HYPE Performance Dashboard_files
+|  |  +-- apexcharts (509.54 KB)
+|  |  +-- css2 (7.24 KB)
+|  |  +-- dashboard.css (5.68 KB)
+|  |  +-- dashboard.js (6.17 KB)
+|  |  +-- sim_history.js (69.44 KB)
+|  +-- dashboard.css (5.68 KB)
+|  +-- dashboard.js (6.17 KB)
+|  +-- HYPE Performance Dashboard.html (358.33 KB)
+|  +-- index.html (4.32 KB)
++-- data
+|  +-- probes
+|  |  +-- hype_profile.json (3.01 KB)
+|  |  +-- kalman_config_mm.json (0.1 KB)
+|  |  +-- probes.db (2092 KB)
+|  |  +-- probes.db-shm (32 KB)
+|  |  +-- probes.db-wal (0.03 KB)
+|  +-- probe_suite
+|  |  +-- decay
+|  |  |  +-- m1_edge_decay.csv (444.47 KB)
+|  |  |  +-- m2_mae_mfe.csv (175.07 KB)
+|  |  |  +-- m3_signal_persistence.csv (0.2 KB)
+|  |  |  +-- m4_ofi_depth.csv (6.93 KB)
+|  |  |  +-- m5_stability.csv (1.17 KB)
+|  |  +-- h1_flow_calibration
+|  |  |  +-- flow_calibration.csv (0 KB)
+|  |  +-- h2_ghost_timing
+|  |  |  +-- ghost_timing.csv (6.08 KB)
+|  |  +-- h3_regime_edge
+|  |  |  +-- regime_edge.csv (8.6 KB)
+|  |  +-- h4_session_edge
+|  |  |  +-- session_edge.csv (1.19 KB)
+|  |  +-- mm_market
+|  |  |  +-- kalman_config_mm.json (0.1 KB)
+|  |  |  +-- mm_probe_results.csv (15743.42 KB)
+|  |  +-- objection
+|  |  |  +-- o1_tau_extended.csv (0.22 KB)
+|  |  |  +-- o1_tau_raw.csv (408.1 KB)
+|  |  |  +-- o2_exit_simulation.csv (0.72 KB)
+|  |  |  +-- o3_ghost_direction.csv (0.23 KB)
+|  |  |  +-- o4_vola_shape.csv (0.42 KB)
+|  |  |  +-- o5_signal_comparison.csv (0.18 KB)
+|  |  |  +-- o6_fixed_delay_comparison.csv (0.08 KB)
+|  |  |  +-- o6_persistence_timing.csv (0.11 KB)
+|  |  |  +-- o7_maker_feasibility.csv (0.19 KB)
+|  |  +-- orderflow
+|  |  |  +-- asymmetry.csv (0.07 KB)
+|  |  |  +-- book_full.csv (0.11 KB)
+|  |  |  +-- book_levels.csv (0.44 KB)
+|  |  |  +-- book_shape.csv (0.32 KB)
+|  |  |  +-- decay_sensitivity.csv (0.17 KB)
+|  |  |  +-- tau_fine.csv (3.21 KB)
+|  |  |  +-- tau_peaks.csv (0.1 KB)
+|  |  +-- shlong
+|  |  |  +-- shlong_results.csv (481068.6 KB)
+|  +-- hype.db (477208 KB)
+|  +-- hype.db-shm (32 KB)
+|  +-- hype.db-wal (4031.52 KB)
+|  +-- probes.db (148 KB)
+|  +-- probes.db-shm (32 KB)
+|  +-- probes.db-wal (0 KB)
+|  +-- sim_history.js (281.12 KB)
+|  +-- sim_history.json (281.1 KB)
+|  +-- weights_config.json (0.24 KB)
++-- src
+|  +-- analyzers
+|  |  +-- adverse_selection.rs (3.82 KB)
+|  |  +-- book_integrity.rs (4.38 KB)
+|  |  +-- ctx_analyzer.rs (4.26 KB)
+|  |  +-- exit_analyzer.rs (5.49 KB)
+|  |  +-- jump_detector.rs (2.66 KB)
+|  |  +-- l2book_analyzer.rs (12.39 KB)
+|  |  +-- mod.rs (0.24 KB)
+|  |  +-- quantum_heatmap.rs (4.76 KB)
+|  |  +-- regime_analyzer.rs (6.09 KB)
+|  |  +-- trades_analyzer.rs (5.73 KB)
+|  +-- config
+|  |  +-- live_params.rs (3.93 KB)
+|  |  +-- mod.rs (0.96 KB)
+|  |  +-- profile_builder.rs (8.51 KB)
+|  |  +-- static_config.rs (7.87 KB)
+|  +-- execution
+|  |  +-- mod.rs (2.43 KB)
+|  |  +-- offset_calculator.rs (5.2 KB)
+|  |  +-- sim_feedback.rs (6.64 KB)
+|  |  +-- sim_orders.rs (4.88 KB)
+|  |  +-- sim_state.rs (7 KB)
+|  |  +-- sim_trader.rs (33 KB)
+|  |  +-- slippage_estimator.rs (5.55 KB)
+|  +-- exit
+|  |  +-- adaptive.rs (0 KB)
+|  |  +-- mod.rs (0 KB)
+|  |  +-- structural.rs (0 KB)
+|  |  +-- temporal.rs (0 KB)
+|  +-- filters
+|  |  +-- kalman.rs (1.43 KB)
+|  |  +-- mod.rs (0.11 KB)
+|  |  +-- state_manager.rs (2.31 KB)
+|  +-- models
+|  |  +-- mod.rs (0.45 KB)
+|  |  +-- order.rs (5.7 KB)
+|  |  +-- position.rs (9.69 KB)
+|  +-- probe_suite
+|  |  +-- a_orderflow.rs (17.52 KB)
+|  |  +-- common.rs (6.71 KB)
+|  |  +-- h1_flow_calibration.rs (7.61 KB)
+|  |  +-- h2_ghost_timing.rs (12.25 KB)
+|  |  +-- h3_regime_edge.rs (19.72 KB)
+|  |  +-- h4_session_edge.rs (4.77 KB)
+|  |  +-- main.rs (9.99 KB)
+|  |  +-- mm_market.rs (29.42 KB)
+|  |  +-- mod.rs (2.98 KB)
+|  |  +-- m_decay.rs (12.03 KB)
+|  |  +-- o_objection.rs (19.74 KB)
+|  |  +-- probe_store.rs (14 KB)
+|  |  +-- s_shlong.rs (9.26 KB)
+|  +-- signals
+|  |  +-- confirmation.rs (6.75 KB)
+|  |  +-- mod.rs (1.23 KB)
+|  |  +-- structure.rs (5.67 KB)
+|  |  +-- trigger.rs (6.95 KB)
+|  +-- config.rs (0.64 KB)
+|  +-- entry.rs (6.17 KB)
+|  +-- exit.rs (5.79 KB)
+|  +-- lib.rs (0.26 KB)
+|  +-- main.rs (29.79 KB)
+|  +-- main_fixed_loop.rs.snippet (0.91 KB)
+|  +-- profit_audit.rs (12.58 KB)
+|  +-- storage.rs (6.09 KB)
+|  +-- timestamp.rs (2.04 KB)
+|  +-- types.rs (0.57 KB)
+|  +-- ws_asset_ctx.rs (4.24 KB)
+|  +-- ws_l2book.rs (4.09 KB)
+|  +-- ws_trades.rs (4.45 KB)
++-- .gitignore (0.49 KB)
++-- Cargo.lock (49.7 KB)
++-- Cargo.toml (0.95 KB)
++-- config.toml (0 KB)
++-- hype_analyzer.html (88.22 KB)
++-- live_params.json (0 KB)
++-- sim_config.toml (0.85 KB)
++-- sim_history.js (169.9 KB)

@@ -1,0 +1,54 @@
+# config.toml — Statische Schwellenwerte (manuell editierbar)
+# Diese Werte ändern sich NICHT automatisch — nur bei Strategie-Updates
+
+[entry]
+signal_threshold = 0.55
+ofi_min_entry = 0.50
+vel_min_entry = 0.0          # 0.0 = deaktiviert [VM-OFF]
+ghost_entry_min = 0.0        # 0.0 = deaktiviert (nach Paper-Phase aktivieren)
+jump_entry_threshold_multiplier = 3.0
+vpin_toxic_threshold = 0.65
+micro_lead_min = 0.25
+consec_filter_ms = 500
+session_drawdown_pct_paper = 25.0
+session_drawdown_pct_live = 8.0
+
+[exit]
+stop_loss_pct = 0.00080
+tau_ms_default_long = 225_000
+tau_ms_default_short = 270_000
+min_hold_factor = 0.20
+min_hold_ms_min = 2_500
+min_hold_ms_max = 30_000
+chaos_entropy_threshold = 0.85
+inventory_risk_exit_threshold = 0.65
+micro_reversion_zscore = 0.0
+vol_decay_threshold = 0.0
+exit_coherence = 0.270
+
+[execution]
+spread_multiplier = 1.5
+min_half_spread_bps = 1.0
+adv_sel_hard_cap = 3.0
+maker_rebate_bps = 2.0
+post_only_always = true
+reduce_only_exits = true
+max_position = 5.0
+leverage = 10.0
+
+[signals]
+dual_z_threshold = 1.5
+mlofi_window_ms = 468
+mlofi_decay_default = 0.3
+ghost_z_threshold = 0.8
+ghost_liq_report_threshold = 1.01
+
+[regime]
+oscillatory_tau_factor = 0.5
+fragmented_tau_factor = 1.5
+expansive_tau_factor = 1.0
+
+[logging]
+heartbeat_interval_ticks = 500
+sim_export_interval_ticks = 15
+probe_retrigger_rows = 5_000

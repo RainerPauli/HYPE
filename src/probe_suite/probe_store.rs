@@ -88,6 +88,16 @@ pub fn init_db(conn: &Connection) -> rusqlite::Result<()> {
             n_samples       INTEGER
         );
         CREATE INDEX IF NOT EXISTS idx_kalman_run ON mm_kalman_priors(run_id);
+
+        CREATE TABLE IF NOT EXISTS h4_session_edge (
+            hour_utc            INTEGER PRIMARY KEY,
+            session_label       TEXT,
+            count               INTEGER,
+            edge_bps_mean       REAL,
+            win_rate            REAL,
+            volatility_cluster  REAL,
+            pearson_r           REAL
+        ) WITHOUT ROWID;
     ")?;
     Ok(())
 }
@@ -252,6 +262,35 @@ pub fn write_h3_rows(conn: &Connection, run_id: i64, rows: &[H3Row]) -> rusqlite
                 r.edge_bps_mean, r.edge_bps_std,
                 r.edge_bps_p25, r.edge_bps_p50, r.edge_bps_p75, r.edge_bps_p90,
                 r.win_rate, r.sharpe_proxy,
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+// ── H4 schreiben ──────────────────────────────────────────────────────────────
+
+pub struct H4Row {
+    pub hour_utc:           i32,
+    pub session_label:      String,
+    pub count:              i64,
+    pub edge_bps_mean:      f64,
+    pub win_rate:           f64,
+    pub volatility_cluster: f64,
+    pub pearson_r:          f64,
+}
+
+pub fn write_h4_rows(conn: &Connection, _run_id: i64, rows: &[H4Row]) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for r in rows {
+        tx.execute(
+            "INSERT OR REPLACE INTO h4_session_edge
+             (hour_utc, session_label, count, edge_bps_mean, win_rate, volatility_cluster, pearson_r)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                r.hour_utc, r.session_label, r.count,
+                r.edge_bps_mean, r.win_rate, r.volatility_cluster, r.pearson_r,
             ],
         )?;
     }

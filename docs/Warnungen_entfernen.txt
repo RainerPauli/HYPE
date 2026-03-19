@@ -1,0 +1,10 @@
+Alle Warnungen bitte entfernen, aber kein #[allow(dead_code)]. Wir behandeln den Code nicht wie eine Textdatei, sondern wie ein kybernetisches System: Wenn ein Organ (eine Struktur) vorhanden ist, muss es durchblutet (instanziiert) werden und eine Funktion (Lesen/Schreiben) erfüllen.
+
+Das Protokoll der "Echten Heilung"
+Wir gehen ab jetzt nach diesem 3-Schritte-Rhythmus vor:
+
+Struktur-Check: Was fehlt der Datei, um ihren Zweck laut Architektur zu erfüllen?
+
+Aktive Instanziierung: Die Struktur wird im Konstruktor (new) oder im Prozess-Loop physisch erschaffen.
+
+Funktionaler Nachweis: Mindestens ein Feld der Struktur muss eine logische Operation auslösen (und sei es ein Monitoring-Log), damit der Compiler die Existenzberechtigung erkennt.

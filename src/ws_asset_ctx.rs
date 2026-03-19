@@ -10,18 +10,10 @@ use tokio::time::{sleep, Duration};
 use tracing::{info, error, warn};
 use rust_decimal::Decimal;
 use std::str::FromStr;
+use crate::types::CtxEvent;
 
 const SYMBOL: &str = "HYPE";
 const WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
-
-#[derive(Debug, Clone)]
-pub struct CtxEvent {
-    pub timestamp:    u64,
-    pub mark_px:      Decimal,
-    pub funding_rate: Decimal,
-    pub open_interest: Decimal,
-    pub day_volume:   Decimal,
-}
 
 pub struct AssetCtxWs {
     rx: mpsc::UnboundedReceiver<CtxEvent>,

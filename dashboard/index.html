@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HYPE Bot | Cybernetic Dashboard</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+</head>
+
+<body>
+    <div class="glass-container">
+        <!-- Top Bar -->
+        <nav class="top-bar">
+            <div class="logo">
+                <span class="brand">THE ALLIANCE</span>
+                <span class="model">HYPE v3.0.5</span>
+            </div>
+            <div class="top-metrics">
+                <div class="metric-group">
+                    <label>Balance</label>
+                    <span id="equity-value" class="value">$0.00</span>
+                </div>
+                <div class="metric-group">
+                    <label>Session PnL</label>
+                    <span id="session-pnl-pct" class="value">0.00%</span>
+                </div>
+                <div class="status-box">
+                    <div class="pulse"></div>
+                    <span id="status-badge">CONNECTED</span>
+                </div>
+            </div>
+        </nav>
+
+        <main class="dashboard-grid">
+            <!-- Left Area: Charts -->
+            <section class="chart-section">
+                <div class="chart-wrapper main-chart">
+                    <div class="chart-header">
+                        <h3>Performance Alpha</h3>
+                        <div class="sub-header">PnL (USD) vs. HYPE Market Price</div>
+                    </div>
+                    <div id="pnl-chart"></div>
+                </div>
+                <div class="chart-wrapper sub-chart">
+                    <div class="chart-header">
+                        <h3>Cybernetic Inventory</h3>
+                        <div class="sub-header">Inventory Position colored by Perception Confidence</div>
+                    </div>
+                    <div id="pos-chart"></div>
+                </div>
+            </section>
+
+            <!-- Right Area: Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-card gauge-card">
+                    <h3>Drawdown BPS</h3>
+                    <div class="gauge-container">
+                        <div id="z-gauge"></div>
+                        <div id="z-value" class="gauge-value">0.00</div>
+                    </div>
+                    <p class="card-desc stat-label-z">Session Peak Trailing</p>
+                </div>
+
+                <div class="sidebar-card status-card">
+                    <h3>Regime Status</h3>
+                    <div id="regime-status" class="regime-value">INITIALIZING</div>
+                    <div class="regime-sub">Market Context Perception</div>
+                </div>
+
+                <div class="sidebar-card stats-card">
+                    <div class="stat-row">
+                        <span>Price</span>
+                        <span id="price-display">$0.00</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>Position</span>
+                        <span id="pos-value">0.00 HYPE</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>Fills</span>
+                        <span id="fills-value">0</span>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Bottom Bar: The Shield -->
+        <footer class="shield-footer">
+            <div class="shield-content">
+                <div class="shield-icon">🛡️</div>
+                <div class="shield-text">
+                    <span class="shield-title">THE SHIELD — STOP AVOIDANCE</span>
+                    <span class="shield-desc">Total Equity protected from toxic trades</span>
+                </div>
+                <div class="shield-counter">
+                    <span id="avoided-loss-value">0.00</span>
+                    <span class="unit">bps SAVED</span>
+                </div>
+            </div>
+            <div id="last-update" class="timestamp">LAST SYNC: -</div>
+        </footer>
+    </div>
+    <script src="dashboard.js"></script>
+</body>
+
+</html>

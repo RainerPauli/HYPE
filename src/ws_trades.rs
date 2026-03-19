@@ -9,19 +9,10 @@ use tokio::time::{sleep, Duration};
 use tracing::{info, error, warn};
 use rust_decimal::Decimal;
 use std::str::FromStr;
-use crate::types::TradeSide;
+use crate::types::{TradeSide, TradeEvent};
 
 const SYMBOL: &str = "HYPE";
 const WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
-
-#[derive(Debug, Clone)]
-pub struct TradeEvent {
-    pub timestamp: u64,
-    pub side:      TradeSide,
-    pub price:     Decimal,
-    pub size:      Decimal,
-    pub trade_id:  String,
-}
 
 pub struct TradesWs {
     rx: mpsc::UnboundedReceiver<Vec<TradeEvent>>,

@@ -1,0 +1,43 @@
+# Physics-Trader Alpha Search Walkthrough
+
+## 🔬 Researcher Probe Suite & Database Audit (Audit v1.0)
+
+I have performed a forensic analysis of the `researcher` probe suite and the `allianz_research_v2.db` (5.16 GB) to assess the feasibility of a full empirical evaluation.
+
+### Database Diagnostics
+| Metric | Value | Observations |
+| :--- | :--- | :--- |
+| **Total Size** | 5.16 GB | Matches expectations for a deep dataset. |
+| **Temporal Span** | **5.18 Days** | ⚠️ **Gap**: Requested 10 days not available in this slice. |
+| **L2 Tick Density** | 6,699,100 | High resolution (20 levels deep). |
+| **Asset Coverage** | 15 Assets | Elites: `APT`, `kPEPE`, `ZRO`, `VVV`, `PUMP`, etc. |
+| **Missing Tables** | `liquidations_raw` | ❌ **Critical**: Exhaustion models (Module D) will be degraded. |
+
+### Probe Suite Architecture
+The `probe_suite` is a consolidated binary that executes 5 major research modules:
+- **Module S (Shlong)**: Core feature extraction (Persistence, Entropy, Harmonicity).
+- **Module M (Decay)**: Edge decay curves and MAE/MFE distribution.
+- **Module O (Objection)**: Signal verification and stop-loss vs. time-exit simulations.
+- **Module A (Orderflow)**: High-resolution Tau-optimization and depth interaction.
+- **Module MM (Market-Maker)**: Adverse selection and fill-probability modeling via `trades_raw`.
+
+> [!IMPORTANT]
+> **Conclusion on 10-Day Evaluation**: A true 10-day evaluation is **not possible** with the current file. The dataset is limited to ~5.2 days (2026-03-05 to 2026-03-10). However, the tick density is sufficient for high-frequency signal validation.
+
+---
+
+## 🧪 Experiment 5: Synthetic Physical Alpha (Physical Signal v1.0)
+**Hypothese**: Bypassing evolved formulas and using raw MRP (Mean Reversion Pressure) + Stationary Score + VPIN filter directly captures the physical edge.
+
+| Metric | Result | Observations |
+| :--- | :--- | :--- |
+| **Total Trades** | 12,577 | High activity confirms signal saturation is sufficient. |
+| **Win Rate** | 18.17% | ❌ **Failure**: Signal is contra-indicated in the current regime. |
+| **Profit Factor** | 0.24 | Extremely poor; transaction costs and momentum drift dominate. |
+| **Avg PnL** | -0.39 bps | Below the 1bps slippage threshold. |
+| **Primary Exits** | 51.6% Stop-Loss | Confirms trades are catching "knives" instead of reversals. |
+
+### General Conclusion
+Both the evolved AST signals and the direct Physical Alpha approach have failed to yield profitability in the current mean-reverting test regime. The directional edge of the current probes is insufficient to overcome taker-fees and execution noise. 
+
+**Next Steps**: Focus must shift to the newly discovered assets (kPEPE, PUMP) or higher-order orderbook interaction models identified in the Researcher Audit.

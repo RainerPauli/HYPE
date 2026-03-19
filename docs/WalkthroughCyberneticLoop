@@ -1,0 +1,41 @@
+# HYPE Probe Suite + Cybernetic Loop — Walkthrough
+
+## 1. Probe Suite Porting (Complete)
+All 5 modules from `Physics-Trader` ported to HYPE-only analysis:
+
+| Module | File | Purpose |
+|--------|------|---------|
+| S (Shlong) | [s_shlong.rs](file:///E:/HYPE/src/probe_suite/s_shlong.rs) | Feature extraction (OFI, IMB, Ghost, Velocity) |
+| M (Decay) | [m_decay.rs](file:///E:/HYPE/src/probe_suite/m_decay.rs) | Edge-Decay curves, MAE/MFE, Signal persistence |
+| O (Objection) | [o_objection.rs](file:///E:/HYPE/src/probe_suite/o_objection.rs) | Exit simulation, Stop-Loss vs Time-Exit |
+| A (Orderflow) | [a_orderflow.rs](file:///E:/HYPE/src/probe_suite/a_orderflow.rs) | True-Tau, Book-Shape, Depth asymmetry |
+| MM (Market) | [mm_market.rs](file:///E:/HYPE/src/probe_suite/mm_market.rs) | Fill probability, Adverse Selection, MM Edge |
+
+## 2. Cybernetic Loop (Complete)
+Three new files form the feedback loop between Probes and Analyzers:
+
+### Architecture
+```mermaid
+graph LR
+    P["probe_suite (Slow Loop)"] -->|kalman_config_mm.json| F["filters (Kalman)"]
+    A["analyzers (Fast Loop)"] -->|live OFI| F
+    F -->|filtered AdvSel bps| T["Trading Logic"]
+    T -->|writes to hype.db| P
+```
+
+### New Files
+| File | Role |
+|------|------|
+| [kalman.rs](file:///E:/HYPE/src/filters/kalman.rs) | 1D Kalman Filter (predict / update / step) |
+| [state_manager.rs](file:///E:/HYPE/src/filters/state_manager.rs) | Loads probe priors, manages live filter instances |
+| [mod.rs](file:///E:/HYPE/src/filters/mod.rs) | Module exports |
+
+### Data Flow
+1. **Probes** run batch analysis → export `kalman_config_mm.json` with `baseline_bps`, `variance`, `Q`, `R`
+2. **StateManager** loads this JSON at startup as Kalman priors
+3. **Every L2 tick**: OFI × spread → adverse selection proxy → Kalman filter → smoothed estimate
+4. Logged every 500 ticks: `🧠 Kalman AdvSel: raw=X → filtered=Y bps (gain=Z)`
+
+## Verification
+- `cargo check --bin hype_probes` ✅ (0 errors, 0 warnings)
+- `cargo check` (full project incl. main binary) ✅ (exit code 0, 26.5s)

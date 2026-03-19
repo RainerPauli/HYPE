@@ -96,6 +96,8 @@ pub fn vola_quartile(v: f64, p25: f64, p50: f64, p75: f64) -> u8 {
 
 
 
+
+
 // ── DB-Laden ──────────────────────────────────────────────────────────────────
 
 pub fn get_db_conn() -> anyhow::Result<Connection> {
@@ -177,8 +179,11 @@ pub fn compute_metrics(ticks: &[RawTick]) -> Vec<TickMetrics> {
             imb_l3:    imbalance(&t.b_sz, &t.a_sz, 3),
             imb_l5:    imbalance(&t.b_sz, &t.a_sz, 5),
             imb_l10:   imbalance(&t.b_sz, &t.a_sz, 10),
-            mlofi_exp: mlofi_exp_weighted(&t.b_sz, &t.a_sz), // Decayed with 0.1
-            vel_bps, ghost: ghost_v, vola_hz: vola[i], hour_utc,
+            mlofi_exp: mlofi_exp_weighted(&t.b_sz, &t.a_sz),
+            vel_bps,
+            ghost:     ghost_v,
+            vola_hz:   vola[i],
+            hour_utc,
         }
     }).collect()
 }

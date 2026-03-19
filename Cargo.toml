@@ -1,7 +1,8 @@
 [package]
-name    = "hype"
-version = "2.0.0"
+name = "hype"
+version = "3.1.0"
 edition = "2021"
+description = "HYPE-only Market Maker Bot for Hyperliquid"
 
 [lib]
 name = "hype"
@@ -20,14 +21,34 @@ name = "hype_audit"
 path = "src/profit_audit.rs"
 
 [dependencies]
-tokio            = { version = "1",    features = ["full"] }
+# Async runtime
+tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
-futures-util     = "0.3"
-serde            = { version = "1",    features = ["derive"] }
-serde_json       = "1"
-rusqlite         = { version = "0.31", features = ["bundled"] }
-rust_decimal     = "1"
-anyhow           = "1"
-tracing          = "0.1"
+futures-util = "0.3"
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+# Database
+rusqlite = { version = "0.31", features = ["bundled"] }
+
+# Utilities
+rust_decimal = "1"
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+
+# Logging
+tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-toml             = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 0
+debug = true
